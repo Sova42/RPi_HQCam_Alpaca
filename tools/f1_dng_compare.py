@@ -13,8 +13,8 @@ import sys
 
 import numpy as np
 
-TYPES = {1: "B", 2: "s", 3: "H", 4: "I", 5: "II", 7: "B", 9: "i", 10: "ii", 11: "f", 12: "d", 16: "Q"}
-SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8}
+TYPES = {1: "B", 2: "s", 3: "H", 4: "I", 5: "II", 7: "B", 9: "i", 10: "ii", 11: "f", 12: "d", 13: "I", 16: "Q"}
+SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4, 16: 8}
 
 
 def read_ifds(data):
@@ -40,7 +40,7 @@ def read_ifds(data):
                 v = struct.unpack(bo + TYPES[typ][0] * (2 * cnt), raw)
                 val = [v[i] / v[i + 1] if v[i + 1] else 0 for i in range(0, len(v), 2)]
             else:
-                val = list(struct.unpack(bo + TYPES[typ] * cnt, raw))
+                val = list(struct.unpack(bo + TYPES.get(typ, "B") * (cnt if typ in TYPES else size), raw))
             tags[tag] = val
         ifds.append(tags)
         todo.append(struct.unpack(bo + "I", data[off + 2 + 12 * n:off + 6 + 12 * n])[0])
