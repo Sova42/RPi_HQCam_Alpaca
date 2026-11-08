@@ -1,0 +1,342 @@
+{
+ "stale": [
+  {
+   "step": "start short",
+   "exp_us": 10000,
+   "gain": 1.0,
+   "stale_frames": 0,
+   "time_to_fresh_s": 0.678,
+   "matched": true,
+   "frames": [
+    {
+     "t_s": 0.678,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589092282000,
+     "mean": 256.35,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "short->long",
+   "exp_us": 5000000,
+   "gain": 1.0,
+   "stale_frames": 7,
+   "time_to_fresh_s": 5.947,
+   "matched": true,
+   "frames": [
+    {
+     "t_s": 0.083,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589177612000,
+     "mean": 256.36,
+     "ok": false
+    },
+    {
+     "t_s": 0.216,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589348282000,
+     "mean": 256.36,
+     "ok": false
+    },
+    {
+     "t_s": 0.302,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589433609000,
+     "mean": 256.34,
+     "ok": false
+    },
+    {
+     "t_s": 0.387,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589518942000,
+     "mean": 256.36,
+     "ok": false
+    },
+    {
+     "t_s": 0.472,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589604274000,
+     "mean": 256.35,
+     "ok": false
+    },
+    {
+     "t_s": 0.557,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5589689606000,
+     "mean": 256.36,
+     "ok": false
+    },
+    {
+     "t_s": 0.899,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 1249992,
+     "SensorTimestamp": 5590030938000,
+     "mean": 256.37,
+     "ok": false
+    },
+    {
+     "t_s": 5.947,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5595030725000,
+     "mean": 256.45,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "long->short",
+   "exp_us": 10000,
+   "gain": 1.0,
+   "stale_frames": 6,
+   "time_to_fresh_s": 26.311,
+   "matched": true,
+   "frames": [
+    {
+     "t_s": 4.988,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5600030513000,
+     "mean": 256.45,
+     "ok": false
+    },
+    {
+     "t_s": 9.989,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5605030295000,
+     "mean": 256.45,
+     "ok": false
+    },
+    {
+     "t_s": 14.988,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5610030082000,
+     "mean": 256.46,
+     "ok": false
+    },
+    {
+     "t_s": 19.982,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5615029865000,
+     "mean": 256.44,
+     "ok": false
+    },
+    {
+     "t_s": 24.988,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5620029649000,
+     "mean": 256.46,
+     "ok": false
+    },
+    {
+     "t_s": 26.239,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5621279597000,
+     "mean": 256.34,
+     "ok": false
+    },
+    {
+     "t_s": 26.311,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5621364925000,
+     "mean": 256.33,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "gain 1->8",
+   "exp_us": 10000,
+   "gain": 8.0,
+   "stale_frames": 6,
+   "time_to_fresh_s": 0.943,
+   "matched": true,
+   "frames": [
+    {
+     "t_s": 0.163,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5621535591000,
+     "mean": 256.34,
+     "ok": false
+    },
+    {
+     "t_s": 0.248,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5621620920000,
+     "mean": 256.35,
+     "ok": false
+    },
+    {
+     "t_s": 0.419,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5621791589000,
+     "mean": 256.35,
+     "ok": false
+    },
+    {
+     "t_s": 0.5,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5621876917000,
+     "mean": 256.33,
+     "ok": false
+    },
+    {
+     "t_s": 0.675,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622047593000,
+     "mean": 256.34,
+     "ok": false
+    },
+    {
+     "t_s": 0.755,
+     "ExposureTime": 9976,
+     "AnalogueGain": 1.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622132914000,
+     "mean": 256.33,
+     "ok": false
+    },
+    {
+     "t_s": 0.943,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622303578000,
+     "mean": 255.9,
+     "ok": true
+    }
+   ]
+  },
+  {
+   "step": "gain+exp change",
+   "exp_us": 5000000,
+   "gain": 2.0,
+   "stale_frames": 5,
+   "time_to_fresh_s": 5.929,
+   "matched": true,
+   "frames": [
+    {
+     "t_s": 0.066,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622388911000,
+     "mean": 255.86,
+     "ok": false
+    },
+    {
+     "t_s": 0.232,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622559611000,
+     "mean": 255.84,
+     "ok": false
+    },
+    {
+     "t_s": 0.318,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622644911000,
+     "mean": 255.84,
+     "ok": false
+    },
+    {
+     "t_s": 0.484,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622815574000,
+     "mean": 255.91,
+     "ok": false
+    },
+    {
+     "t_s": 0.569,
+     "ExposureTime": 9976,
+     "AnalogueGain": 8.0,
+     "FrameDuration": 85335,
+     "SensorTimestamp": 5622900904000,
+     "mean": 255.94,
+     "ok": false
+    },
+    {
+     "t_s": 5.929,
+     "ExposureTime": 4999334,
+     "AnalogueGain": 2.0,
+     "FrameDuration": 4999969,
+     "SensorTimestamp": 5628242024000,
+     "mean": 256.17,
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "abort": {
+  "long_us": 60000000,
+  "abort_after_s": 5.0,
+  "stop_duration_s": 55.22,
+  "waiter_alive_after_stop": false,
+  "waiter": {
+   "frame": {
+    "t_s": 60.307,
+    "ExposureTime": 59997701,
+    "AnalogueGain": 1.0,
+    "FrameDuration": 59998309,
+    "SensorTimestamp": 5688557442000,
+    "mean": 256.08
+   },
+   "t_return_s": 60.31
+  },
+  "next_exposure": {
+   "t_s": 1.25,
+   "ExposureTime": 999374,
+   "AnalogueGain": 1.0,
+   "FrameDuration": 999982,
+   "SensorTimestamp": 5689913247000,
+   "mean": 256.36,
+   "ok": true
+  },
+  "next_total_s": 1.268
+ }
+}

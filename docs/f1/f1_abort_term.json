@@ -1,0 +1,31 @@
+{
+ "args": {
+  "long_us": 60000000,
+  "abort_after": 5.0,
+  "signal": "TERM",
+  "repeat": 2
+ },
+ "runs": [
+  {
+   "start_s": 0.014,
+   "kill_wait_s": 0.064,
+   "returncode": -15,
+   "next_total_s": 2.294,
+   "next_rc": 0,
+   "next_exposure_us": 999374,
+   "next_gain": 1.0,
+   "next_ok": true
+  },
+  {
+   "start_s": 0.014,
+   "kill_wait_s": 0.064,
+   "returncode": -15,
+   "next_total_s": 2.321,
+   "next_rc": 0,
+   "next_exposure_us": 999374,
+   "next_gain": 1.0,
+   "next_ok": true
+  }
+ ],
+ "all_ok": true
+}

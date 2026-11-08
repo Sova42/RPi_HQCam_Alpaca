@@ -1,0 +1,582 @@
+{
+ "sensor": "imx477",
+ "source": "tools/f1_probe.py, f1_raw.py, f1_exposure.py, f1_dng_compare.py (F1, 2026-11-08)",
+ "environment": {
+  "board": "Raspberry Pi 4 Model B Rev 1.5",
+  "os": "Debian 13 trixie",
+  "kernel": "6.18.60+rpt-rpi-v8",
+  "libcamera": "0.7.2+rpt20261009",
+  "rpicam-apps": "1.14.0",
+  "picamera2": "0.3.38",
+  "numpy": "2.2.4"
+ },
+ "camera_properties": {
+  "UnitCellSize": [
+   1550,
+   1550
+  ],
+  "Rotation": 180,
+  "PixelArrayArea": [
+   0,
+   0,
+   4072,
+   3176
+  ],
+  "PixelArrayActiveAreas": [
+   [
+    8,
+    16,
+    4056,
+    3040
+   ]
+  ]
+ },
+ "orientation": {
+  "identity_transform_bayer": "BGGR",
+  "hvflip_bayer": "RGGB",
+  "note": "Rotation=180: libcamera p\u0159i identity transform kompenzuje oto\u010den\u00ed senzoru; shodn\u00e9 s rpicam-still/DNG"
+ },
+ "controls": {
+  "AnalogueGain": [
+   1.0,
+   22.2608699798584
+  ]
+ },
+ "black_level_12bit": 256,
+ "metadata_available": [
+  "ExposureTime",
+  "AnalogueGain",
+  "FrameDuration",
+  "SensorTimestamp",
+  "FrameWallClock",
+  "SensorTemperature",
+  "SensorBlackLevels"
+ ],
+ "modes": [
+  {
+   "id": "1332x990_10bit",
+   "width": 1332,
+   "height": 990,
+   "bit_depth": 10,
+   "max_adu": 1023,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "fps_max": 120.5,
+   "exposure_limits_us": [
+    31,
+    667234896
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR10",
+     "stride": 2688,
+     "frame_size": 2661120,
+     "padding_bytes_per_row": 24
+    },
+    "packed": {
+     "format": "SBGGR10_CSI2P",
+     "stride": 1696,
+     "frame_size": 1679040,
+     "padding_bytes_per_row": 31
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1080_10bit",
+   "width": 2028,
+   "height": 1080,
+   "bit_depth": 10,
+   "max_adu": 1023,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 74.74,
+   "exposure_limits_us": [
+    47,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR10",
+     "stride": 4064,
+     "frame_size": 4389120,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR10_CSI2P",
+     "stride": 2560,
+     "frame_size": 2764800,
+     "padding_bytes_per_row": 25
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1520_10bit",
+   "width": 2028,
+   "height": 1520,
+   "bit_depth": 10,
+   "max_adu": 1023,
+   "readout": "2x2 bin",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 53.77,
+   "exposure_limits_us": [
+    47,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR10",
+     "stride": 4064,
+     "frame_size": 6177280,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR10_CSI2P",
+     "stride": 2560,
+     "frame_size": 3891200,
+     "padding_bytes_per_row": 25
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x2160_10bit",
+   "width": 4056,
+   "height": 2160,
+   "bit_depth": 10,
+   "max_adu": 1023,
+   "readout": "crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 19.58,
+   "exposure_limits_us": [
+    92,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR10",
+     "stride": 8128,
+     "frame_size": 17556480,
+     "padding_bytes_per_row": 16
+    },
+    "packed": {
+     "format": "SBGGR10_CSI2P",
+     "stride": 5088,
+     "frame_size": 10990080,
+     "padding_bytes_per_row": 18
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x3040_10bit",
+   "width": 4056,
+   "height": 3040,
+   "bit_depth": 10,
+   "max_adu": 1023,
+   "readout": "full",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 14.0,
+   "exposure_limits_us": [
+    92,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR10",
+     "stride": 8128,
+     "frame_size": 24709120,
+     "padding_bytes_per_row": 16
+    },
+    "packed": {
+     "format": "SBGGR10_CSI2P",
+     "stride": 5088,
+     "frame_size": 15467520,
+     "padding_bytes_per_row": 18
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "1332x990_12bit",
+   "width": 1332,
+   "height": 990,
+   "bit_depth": 12,
+   "max_adu": 4095,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "fps_max": 101.68,
+   "exposure_limits_us": [
+    37,
+    667234896
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR12",
+     "stride": 2688,
+     "frame_size": 2661120,
+     "padding_bytes_per_row": 24
+    },
+    "packed": {
+     "format": "SBGGR12_CSI2P",
+     "stride": 2016,
+     "frame_size": 1995840,
+     "padding_bytes_per_row": 18
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1080_12bit",
+   "width": 2028,
+   "height": 1080,
+   "bit_depth": 12,
+   "max_adu": 4095,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 62.81,
+   "exposure_limits_us": [
+    56,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR12",
+     "stride": 4064,
+     "frame_size": 4389120,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR12_CSI2P",
+     "stride": 3072,
+     "frame_size": 3317760,
+     "padding_bytes_per_row": 30
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1520_12bit",
+   "width": 2028,
+   "height": 1520,
+   "bit_depth": 12,
+   "max_adu": 4095,
+   "readout": "2x2 bin",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 45.19,
+   "exposure_limits_us": [
+    56,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR12",
+     "stride": 4064,
+     "frame_size": 6177280,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR12_CSI2P",
+     "stride": 3072,
+     "frame_size": 4669440,
+     "padding_bytes_per_row": 30
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x2160_12bit",
+   "width": 4056,
+   "height": 2160,
+   "bit_depth": 12,
+   "max_adu": 4095,
+   "readout": "crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 16.39,
+   "exposure_limits_us": [
+    110,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR12",
+     "stride": 8128,
+     "frame_size": 17556480,
+     "padding_bytes_per_row": 16
+    },
+    "packed": {
+     "format": "SBGGR12_CSI2P",
+     "stride": 6112,
+     "frame_size": 13201920,
+     "padding_bytes_per_row": 28
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x3040_12bit",
+   "width": 4056,
+   "height": 3040,
+   "bit_depth": 12,
+   "max_adu": 4095,
+   "readout": "full",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 11.72,
+   "exposure_limits_us": [
+    110,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR12",
+     "stride": 8128,
+     "frame_size": 24709120,
+     "padding_bytes_per_row": 16
+    },
+    "packed": {
+     "format": "SBGGR12_CSI2P",
+     "stride": 6112,
+     "frame_size": 18580480,
+     "padding_bytes_per_row": 28
+    }
+   },
+   "status": "verified"
+  },
+  {
+   "id": "1332x990_8bit",
+   "width": 1332,
+   "height": 990,
+   "bit_depth": 8,
+   "max_adu": 255,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "fps_max": 147.91,
+   "exposure_limits_us": [
+    26,
+    667234896
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR8",
+     "stride": 1344,
+     "frame_size": 1330560,
+     "padding_bytes_per_row": 12
+    },
+    "packed": {
+     "format": "SBGGR8",
+     "stride": 1344,
+     "frame_size": 1330560,
+     "padding_bytes_per_row": 12
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1080_8bit",
+   "width": 2028,
+   "height": 1080,
+   "bit_depth": 8,
+   "max_adu": 255,
+   "readout": "2x2 bin + crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 92.27,
+   "exposure_limits_us": [
+    38,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR8",
+     "stride": 2048,
+     "frame_size": 2211840,
+     "padding_bytes_per_row": 20
+    },
+    "packed": {
+     "format": "SBGGR8",
+     "stride": 2048,
+     "frame_size": 2211840,
+     "padding_bytes_per_row": 20
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "2028x1520_8bit",
+   "width": 2028,
+   "height": 1520,
+   "bit_depth": 8,
+   "max_adu": 255,
+   "readout": "2x2 bin",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 66.38,
+   "exposure_limits_us": [
+    38,
+    674181621
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR8",
+     "stride": 2048,
+     "frame_size": 3112960,
+     "padding_bytes_per_row": 20
+    },
+    "packed": {
+     "format": "SBGGR8",
+     "stride": 2048,
+     "frame_size": 3112960,
+     "padding_bytes_per_row": 20
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x2160_8bit",
+   "width": 4056,
+   "height": 2160,
+   "bit_depth": 8,
+   "max_adu": 255,
+   "readout": "crop",
+   "sensor_crop": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "fps_max": 24.32,
+   "exposure_limits_us": [
+    74,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR8",
+     "stride": 4064,
+     "frame_size": 8778240,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR8",
+     "stride": 4064,
+     "frame_size": 8778240,
+     "padding_bytes_per_row": 8
+    }
+   },
+   "status": "probed"
+  },
+  {
+   "id": "4056x3040_8bit",
+   "width": 4056,
+   "height": 3040,
+   "bit_depth": 8,
+   "max_adu": 255,
+   "readout": "full",
+   "sensor_crop": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "fps_max": 17.39,
+   "exposure_limits_us": [
+    74,
+    694422939
+   ],
+   "bayer_identity_transform": "BGGR",
+   "formats": {
+    "unpacked": {
+     "format": "SBGGR8",
+     "stride": 4064,
+     "frame_size": 12354560,
+     "padding_bytes_per_row": 8
+    },
+    "packed": {
+     "format": "SBGGR8",
+     "stride": 4064,
+     "frame_size": 12354560,
+     "padding_bytes_per_row": 8
+    }
+   },
+   "status": "probed"
+  }
+ ]
+}

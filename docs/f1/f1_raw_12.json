@@ -1,0 +1,145 @@
+{
+ "args": {
+  "size": "4056x3040",
+  "bits": 12,
+  "exp_us": 10000,
+  "gain": 1.0,
+  "hflip": null,
+  "vflip": null,
+  "save": null
+ },
+ "transform": "<libcamera.Transform 'identity'>",
+ "unpacked": {
+  "raw_format": "SBGGR12",
+  "stride": 8128,
+  "frame_size": 24709120,
+  "buffer_len": 24709120,
+  "frames_until_match": 1,
+  "matched": true,
+  "capture_s": 0.733,
+  "metadata": {
+   "FrameDuration": 85335,
+   "Lux": 2.447758913040161,
+   "SensorTemperature": 22.0,
+   "ExposureTime": 9976,
+   "ControlListSequence": 0,
+   "FocusFoM": 348,
+   "ColourGains": "(2.510904550552368, 1.656680941581726)",
+   "FrameWallClock": 1794152264636823808,
+   "DigitalGain": 1.0023994445800781,
+   "SensorTimestamp": 4646052217000,
+   "ColourTemperature": 4000,
+   "AeState": 0,
+   "ScalerCrop": "(10, 16, 4053, 3040)",
+   "AnalogueGain": 1.0,
+   "ColourCorrectionMatrix": "(2.0858335494995117, -0.87926185131073, -0.20656731724739075, -0.38622069358825684, 2.0483272075653076, -0.6621063947677612, -0.09529455751180649, -0.581928551197052, 1.6772230863571167)",
+   "SensorBlackLevels": "(4096, 4096, 4096, 4096)"
+  },
+  "padding_bytes_per_row": 16,
+  "padding_values": [
+   0
+  ],
+  "image": {
+   "min": 237,
+   "max": 272,
+   "mean": 256.36,
+   "std": 1.506,
+   "bits_used_mask": "0x1ff",
+   "bit_length": 9,
+   "low4_hist": [
+    3507217,
+    2759223,
+    1591035,
+    1071756,
+    67259,
+    8412,
+    1366,
+    658,
+    255,
+    257,
+    358,
+    1715,
+    53598,
+    288206,
+    970356,
+    2008569
+   ],
+   "phase_means": {
+    "00": 256.39,
+    "01": 256.328,
+    "10": 256.331,
+    "11": 256.392
+   }
+  }
+ },
+ "packed": {
+  "raw_format": "SBGGR12_CSI2P",
+  "stride": 6112,
+  "frame_size": 18580480,
+  "buffer_len": 18580480,
+  "frames_until_match": 1,
+  "matched": true,
+  "capture_s": 0.238,
+  "metadata": {
+   "FrameDuration": 85335,
+   "Lux": 2.4415531158447266,
+   "SensorTemperature": 23.0,
+   "ExposureTime": 9976,
+   "ControlListSequence": 0,
+   "FocusFoM": 349,
+   "ColourGains": "(2.510904550552368, 1.656680941581726)",
+   "FrameWallClock": 1794152265642826752,
+   "DigitalGain": 1.0023994445800781,
+   "SensorTimestamp": 4647058220000,
+   "ColourTemperature": 4000,
+   "AeState": 0,
+   "ScalerCrop": "(10, 16, 4053, 3040)",
+   "AnalogueGain": 1.0,
+   "ColourCorrectionMatrix": "(2.0858335494995117, -0.87926185131073, -0.20656731724739075, -0.38622069358825684, 2.0483272075653076, -0.6621063947677612, -0.09529455751180649, -0.581928551197052, 1.6772230863571167)",
+   "SensorBlackLevels": "(4096, 4096, 4096, 4096)"
+  },
+  "padding_bytes_per_row": 28,
+  "padding_values": [
+   0
+  ],
+  "image": {
+   "min": 237,
+   "max": 274,
+   "mean": 256.355,
+   "std": 1.508,
+   "bits_used_mask": "0x1ff",
+   "bit_length": 9,
+   "low4_hist": [
+    3503089,
+    2753653,
+    1587818,
+    1066902,
+    65723,
+    8299,
+    1297,
+    632,
+    256,
+    258,
+    338,
+    1775,
+    54728,
+    291617,
+    978362,
+    2015493
+   ],
+   "phase_means": {
+    "00": 256.386,
+    "01": 256.318,
+    "10": 256.325,
+    "11": 256.39
+   }
+  }
+ },
+ "compare": {
+  "identical": false,
+  "mean_diff": 0.0057,
+  "max_abs_diff": 29,
+  "ratio_of_means": 1.0,
+  "note": "dva různé snímky – shoda jen statistická, ne bitová"
+ }
+}

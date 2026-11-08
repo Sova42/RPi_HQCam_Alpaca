@@ -1,0 +1,41 @@
+{
+ "args": {
+  "long_us": 60000000,
+  "abort_after": 5.0,
+  "signal": "KILL",
+  "repeat": 3
+ },
+ "runs": [
+  {
+   "start_s": 0.014,
+   "kill_wait_s": 0.064,
+   "returncode": -9,
+   "next_total_s": 2.305,
+   "next_rc": 0,
+   "next_exposure_us": 999374,
+   "next_gain": 1.0,
+   "next_ok": true
+  },
+  {
+   "start_s": 0.014,
+   "kill_wait_s": 0.064,
+   "returncode": -9,
+   "next_total_s": 2.311,
+   "next_rc": 0,
+   "next_exposure_us": 999374,
+   "next_gain": 1.0,
+   "next_ok": true
+  },
+  {
+   "start_s": 0.014,
+   "kill_wait_s": 0.064,
+   "returncode": -9,
+   "next_total_s": 2.309,
+   "next_rc": 0,
+   "next_exposure_us": 999374,
+   "next_gain": 1.0,
+   "next_ok": true
+  }
+ ],
+ "all_ok": true
+}

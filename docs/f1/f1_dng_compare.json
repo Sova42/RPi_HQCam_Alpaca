@@ -1,0 +1,61 @@
+{
+ "dng": {
+  "width": 4056,
+  "height": 3040,
+  "bits_per_sample": 16,
+  "cfa_pattern": "BGGR",
+  "black_level": [
+   256.0,
+   256.0,
+   256.0,
+   256.0
+  ],
+  "white_level": [
+   4095
+  ],
+  "make": "Raspberry Pi",
+  "model": "imx477",
+  "stats": {
+   "shape": [
+    3040,
+    4056
+   ],
+   "min": 236,
+   "max": 1249,
+   "mean": 256.555,
+   "std": 1.662,
+   "bits_used_mask": "0x7ff",
+   "phase_means": {
+    "00": 256.544,
+    "01": 256.552,
+    "10": 256.493,
+    "11": 256.629
+   },
+   "hot_gt_1000": 2
+  }
+ },
+ "ours": {
+  "shape": [
+   3040,
+   4056
+  ],
+  "min": 237,
+  "max": 1317,
+  "mean": 256.555,
+  "std": 1.677,
+  "bits_used_mask": "0x7ff",
+  "phase_means": {
+   "00": 256.539,
+   "01": 256.558,
+   "10": 256.493,
+   "11": 256.631
+  },
+  "hot_gt_1000": 2
+ },
+ "hot_pixels": {
+  "dng": 8,
+  "ours": 8,
+  "same_xy": 8,
+  "same_if_rot180": 0
+ }
+}

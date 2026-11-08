@@ -1,0 +1,1245 @@
+{
+ "camera_properties": {
+  "Model": "imx477",
+  "UnitCellSize": [
+   1550,
+   1550
+  ],
+  "Location": 2,
+  "Rotation": 180,
+  "PixelArrayArea": [
+   0,
+   0,
+   4072,
+   3176
+  ],
+  "ColorFilterArrangement": 0,
+  "PixelArrayReadableArea": [
+   8,
+   16,
+   4056,
+   3040
+  ],
+  "PixelArrayActiveAreas": [
+   [
+    8,
+    16,
+    4056,
+    3040
+   ]
+  ],
+  "ScalerCropMaximum": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "PipelineHandler": "rpi/vc4",
+  "SystemDevices": [
+   20750,
+   20751,
+   20738,
+   20740,
+   20741
+  ]
+ },
+ "sensor_modes": [
+  {
+   "format": "SRGGB10_CSI2P",
+   "unpacked": "SRGGB10",
+   "bit_depth": 10,
+   "size": [
+    1332,
+    990
+   ],
+   "fps": 120.5,
+   "crop_limits": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "exposure_limits": [
+    31,
+    667234896,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB10_CSI2P",
+   "unpacked": "SRGGB10",
+   "bit_depth": 10,
+   "size": [
+    2028,
+    1080
+   ],
+   "fps": 74.74,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    47,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB10_CSI2P",
+   "unpacked": "SRGGB10",
+   "bit_depth": 10,
+   "size": [
+    2028,
+    1520
+   ],
+   "fps": 53.77,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    47,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB10_CSI2P",
+   "unpacked": "SRGGB10",
+   "bit_depth": 10,
+   "size": [
+    4056,
+    2160
+   ],
+   "fps": 19.58,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    92,
+    694422939,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB10_CSI2P",
+   "unpacked": "SRGGB10",
+   "bit_depth": 10,
+   "size": [
+    4056,
+    3040
+   ],
+   "fps": 14.0,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    92,
+    694422939,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB12_CSI2P",
+   "unpacked": "SRGGB12",
+   "bit_depth": 12,
+   "size": [
+    1332,
+    990
+   ],
+   "fps": 101.68,
+   "crop_limits": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "exposure_limits": [
+    37,
+    667234896,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB12_CSI2P",
+   "unpacked": "SRGGB12",
+   "bit_depth": 12,
+   "size": [
+    2028,
+    1080
+   ],
+   "fps": 62.81,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    56,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB12_CSI2P",
+   "unpacked": "SRGGB12",
+   "bit_depth": 12,
+   "size": [
+    2028,
+    1520
+   ],
+   "fps": 45.19,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    56,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB12_CSI2P",
+   "unpacked": "SRGGB12",
+   "bit_depth": 12,
+   "size": [
+    4056,
+    2160
+   ],
+   "fps": 16.39,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    110,
+    694422939,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB12_CSI2P",
+   "unpacked": "SRGGB12",
+   "bit_depth": 12,
+   "size": [
+    4056,
+    3040
+   ],
+   "fps": 11.72,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    110,
+    694422939,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB8",
+   "unpacked": "SRGGB8",
+   "bit_depth": 8,
+   "size": [
+    1332,
+    990
+   ],
+   "fps": 147.91,
+   "crop_limits": [
+    704,
+    544,
+    2664,
+    1980
+   ],
+   "exposure_limits": [
+    26,
+    667234896,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB8",
+   "unpacked": "SRGGB8",
+   "bit_depth": 8,
+   "size": [
+    2028,
+    1080
+   ],
+   "fps": 92.27,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    38,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB8",
+   "unpacked": "SRGGB8",
+   "bit_depth": 8,
+   "size": [
+    2028,
+    1520
+   ],
+   "fps": 66.38,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    38,
+    674181621,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB8",
+   "unpacked": "SRGGB8",
+   "bit_depth": 8,
+   "size": [
+    4056,
+    2160
+   ],
+   "fps": 24.32,
+   "crop_limits": [
+    8,
+    456,
+    4056,
+    2160
+   ],
+   "exposure_limits": [
+    74,
+    694422939,
+    20000
+   ]
+  },
+  {
+   "format": "SRGGB8",
+   "unpacked": "SRGGB8",
+   "bit_depth": 8,
+   "size": [
+    4056,
+    3040
+   ],
+   "fps": 17.39,
+   "crop_limits": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "exposure_limits": [
+    74,
+    694422939,
+    20000
+   ]
+  }
+ ],
+ "camera_controls": {
+  "AeConstraintMode": {
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  "AeEnable": {
+   "min": false,
+   "max": true,
+   "default": true
+  },
+  "AeExposureMode": {
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  "AeFlickerMode": {
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  "AeFlickerPeriod": {
+   "min": 100,
+   "max": 1000000,
+   "default": null
+  },
+  "AeMeteringMode": {
+   "min": 0,
+   "max": 3,
+   "default": 0
+  },
+  "AnalogueGain": {
+   "min": 1.0,
+   "max": 22.2608699798584,
+   "default": 1.0
+  },
+  "AnalogueGainMode": {
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  "AwbEnable": {
+   "min": false,
+   "max": true,
+   "default": null
+  },
+  "AwbMode": {
+   "min": 0,
+   "max": 7,
+   "default": 0
+  },
+  "Brightness": {
+   "min": -1.0,
+   "max": 1.0,
+   "default": 0.0
+  },
+  "CnnEnableInputTensor": {
+   "min": false,
+   "max": true,
+   "default": false
+  },
+  "ColourCorrectionMatrix": {
+   "min": 0.0,
+   "max": 8.0,
+   "default": null
+  },
+  "ColourGains": {
+   "min": 0.0,
+   "max": 32.0,
+   "default": null
+  },
+  "ColourTemperature": {
+   "min": 100,
+   "max": 100000,
+   "default": null
+  },
+  "Contrast": {
+   "min": 0.0,
+   "max": 32.0,
+   "default": 1.0
+  },
+  "ExposureTime": {
+   "min": 74,
+   "max": 694422939,
+   "default": 20000
+  },
+  "ExposureTimeMode": {
+   "min": 0,
+   "max": 1,
+   "default": 0
+  },
+  "ExposureValue": {
+   "min": -8.0,
+   "max": 8.0,
+   "default": 0.0
+  },
+  "FrameDurationLimits": {
+   "min": 57502,
+   "max": 694434742,
+   "default": [
+    33333,
+    33333
+   ]
+  },
+  "HdrMode": {
+   "min": 0,
+   "max": 4,
+   "default": 0
+  },
+  "NoiseReductionMode": {
+   "min": 0,
+   "max": 4,
+   "default": 0
+  },
+  "Saturation": {
+   "min": 0.0,
+   "max": 32.0,
+   "default": 1.0
+  },
+  "ScalerCrop": {
+   "min": [
+    8,
+    16,
+    64,
+    64
+   ],
+   "max": [
+    8,
+    16,
+    4056,
+    3040
+   ],
+   "default": [
+    10,
+    16,
+    4053,
+    3040
+   ]
+  },
+  "Sharpness": {
+   "min": 0.0,
+   "max": 16.0,
+   "default": 1.0
+  },
+  "StatsOutputEnable": {
+   "min": false,
+   "max": true,
+   "default": false
+  },
+  "SyncFrames": {
+   "min": 100,
+   "max": 100000,
+   "default": 1000
+  },
+  "SyncMode": {
+   "min": 0,
+   "max": 2,
+   "default": 0
+  }
+ },
+ "configs": [
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 10,
+   "variant": "packed",
+   "requested_format": "SRGGB10_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR10_CSI2P",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 1696,
+   "frame_size": 1679040,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 10,
+   "variant": "unpacked",
+   "requested_format": "SRGGB10",
+   "ok": true,
+   "raw_format": "SBGGR10",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 2688,
+   "frame_size": 2661120,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 10,
+   "variant": "packed",
+   "requested_format": "SRGGB10_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR10_CSI2P",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 2560,
+   "frame_size": 2764800,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 10,
+   "variant": "unpacked",
+   "requested_format": "SRGGB10",
+   "ok": true,
+   "raw_format": "SBGGR10",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 4064,
+   "frame_size": 4389120,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 10,
+   "variant": "packed",
+   "requested_format": "SRGGB10_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR10_CSI2P",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 2560,
+   "frame_size": 3891200,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 10,
+   "variant": "unpacked",
+   "requested_format": "SRGGB10",
+   "ok": true,
+   "raw_format": "SBGGR10",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 4064,
+   "frame_size": 6177280,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 10,
+   "variant": "packed",
+   "requested_format": "SRGGB10_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR10_CSI2P",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 5088,
+   "frame_size": 10990080,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 10,
+   "variant": "unpacked",
+   "requested_format": "SRGGB10",
+   "ok": true,
+   "raw_format": "SBGGR10",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 8128,
+   "frame_size": 17556480,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 10,
+   "variant": "packed",
+   "requested_format": "SRGGB10_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR10_CSI2P",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 5088,
+   "frame_size": 15467520,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 10,
+   "variant": "unpacked",
+   "requested_format": "SRGGB10",
+   "ok": true,
+   "raw_format": "SBGGR10",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 8128,
+   "frame_size": 24709120,
+   "sensor_config": {
+    "bit_depth": 10,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 12,
+   "variant": "packed",
+   "requested_format": "SRGGB12_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR12_CSI2P",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 2016,
+   "frame_size": 1995840,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 12,
+   "variant": "unpacked",
+   "requested_format": "SRGGB12",
+   "ok": true,
+   "raw_format": "SBGGR12",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 2688,
+   "frame_size": 2661120,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 12,
+   "variant": "packed",
+   "requested_format": "SRGGB12_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR12_CSI2P",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 3072,
+   "frame_size": 3317760,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 12,
+   "variant": "unpacked",
+   "requested_format": "SRGGB12",
+   "ok": true,
+   "raw_format": "SBGGR12",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 4064,
+   "frame_size": 4389120,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 12,
+   "variant": "packed",
+   "requested_format": "SRGGB12_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR12_CSI2P",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 3072,
+   "frame_size": 4669440,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 12,
+   "variant": "unpacked",
+   "requested_format": "SRGGB12",
+   "ok": true,
+   "raw_format": "SBGGR12",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 4064,
+   "frame_size": 6177280,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 12,
+   "variant": "packed",
+   "requested_format": "SRGGB12_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR12_CSI2P",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 6112,
+   "frame_size": 13201920,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 12,
+   "variant": "unpacked",
+   "requested_format": "SRGGB12",
+   "ok": true,
+   "raw_format": "SBGGR12",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 8128,
+   "frame_size": 17556480,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 12,
+   "variant": "packed",
+   "requested_format": "SRGGB12_CSI2P",
+   "ok": true,
+   "raw_format": "SBGGR12_CSI2P",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 6112,
+   "frame_size": 18580480,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 12,
+   "variant": "unpacked",
+   "requested_format": "SRGGB12",
+   "ok": true,
+   "raw_format": "SBGGR12",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 8128,
+   "frame_size": 24709120,
+   "sensor_config": {
+    "bit_depth": 12,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 8,
+   "variant": "packed",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 1344,
+   "frame_size": 1330560,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    1332,
+    990
+   ],
+   "bit_depth": 8,
+   "variant": "unpacked",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    1332,
+    990
+   ],
+   "stride": 1344,
+   "frame_size": 1330560,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     1332,
+     990
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 8,
+   "variant": "packed",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 2048,
+   "frame_size": 2211840,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1080
+   ],
+   "bit_depth": 8,
+   "variant": "unpacked",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    2028,
+    1080
+   ],
+   "stride": 2048,
+   "frame_size": 2211840,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     2028,
+     1080
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 8,
+   "variant": "packed",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 2048,
+   "frame_size": 3112960,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    2028,
+    1520
+   ],
+   "bit_depth": 8,
+   "variant": "unpacked",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    2028,
+    1520
+   ],
+   "stride": 2048,
+   "frame_size": 3112960,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     2028,
+     1520
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 8,
+   "variant": "packed",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 4064,
+   "frame_size": 8778240,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    2160
+   ],
+   "bit_depth": 8,
+   "variant": "unpacked",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    4056,
+    2160
+   ],
+   "stride": 4064,
+   "frame_size": 8778240,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     4056,
+     2160
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 8,
+   "variant": "packed",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 4064,
+   "frame_size": 12354560,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  },
+  {
+   "mode_size": [
+    4056,
+    3040
+   ],
+   "bit_depth": 8,
+   "variant": "unpacked",
+   "requested_format": "SRGGB8",
+   "ok": true,
+   "raw_format": "SBGGR8",
+   "raw_size": [
+    4056,
+    3040
+   ],
+   "stride": 4064,
+   "frame_size": 12354560,
+   "sensor_config": {
+    "bit_depth": 8,
+    "output_size": [
+     4056,
+     3040
+    ]
+   }
+  }
+ ]
+}
