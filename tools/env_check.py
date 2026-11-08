@@ -85,6 +85,7 @@ def rpicam_cameras():
 
 
 def picamera2_info():
+    os.environ.setdefault("LIBCAMERA_LOG_LEVELS", "*:WARN")
     try:
         from picamera2 import Picamera2  # noqa: import kontroluje dostupnost
     except Exception as e:  # pragma: no cover - diagnostika
