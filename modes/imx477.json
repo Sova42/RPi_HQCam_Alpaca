@@ -34,7 +34,14 @@
  "orientation": {
   "identity_transform_bayer": "BGGR",
   "hvflip_bayer": "RGGB",
-  "note": "Rotation=180: libcamera p\u0159i identity transform kompenzuje oto\u010den\u00ed senzoru; shodn\u00e9 s rpicam-still/DNG"
+  "note": "Rotation=180: libcamera p\u0159i identity transform kompenzuje oto\u010den\u00ed senzoru; shodn\u00e9 s rpicam-still/DNG",
+  "default_transform": "identity",
+  "bayer_verified": "color test 2026-11-08 (red flat field)",
+  "ascom": {
+   "SensorType": "RGGB",
+   "BayerOffsetX": 1,
+   "BayerOffsetY": 1
+  }
  },
  "controls": {
   "AnalogueGain": [

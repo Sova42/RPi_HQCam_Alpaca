@@ -39,7 +39,22 @@ Surová data: `docs/f1/*.json(l)`, deskriptory režimů: `modes/imx477.json`.
 | hvflip (nativní orientace senzoru) | RGGB |
 | hflip / vflip | GBRG / GRBG |
 
-libcamera při identity kompenzuje montáž senzoru (`Rotation=180`). Barevný test se světlem **zatím neproběhl** (viz Otevřené).
+libcamera při identity kompenzuje montáž senzoru (`Rotation=180`).
+
+**Barevný test** (červená homogenní plocha, identity, střed snímku, ADU nad černou):
+
+| Expozice | B (0,0) | G (0,1) | G (1,0) | R (1,1) |
+| --- | --- | --- | --- | --- |
+| 1 ms | 1,3 | 4,8 | 4,9 | 12,3 |
+| 10 ms | 9,5 | 46,6 | 47,3 | 122,3 |
+| 100 ms | 94,9 | 467,6 | 474,2 | 1228,3 |
+| 1 s | 972 | 3574 (59 % sat.) | 3596 (60 % sat.) | 3839 (100 % sat.) |
+
+- Nejjasnější je pozice (1,1) → **fáze BGGR potvrzena**.
+- Odezva je lineární (10× expozice → 10× signál ve všech kanálech).
+- Saturace: celá plocha 4095 (= 3839 nad černou) → `MaxADU = 4095` potvrzeno i světlem.
+
+**Rozhodnutí (uživatel, 8. 11. 2026): výchozí orientace = identity (BGGR, shodné s rpicam-still), ASCOM `SensorType=RGGB`, `BayerOffsetX=1`, `BayerOffsetY=1`.**
 
 ### Expozice (řízený start, gain 1,0, plný režim RAW12)
 
@@ -100,8 +115,8 @@ K dispozici: `ExposureTime`, `AnalogueGain`, `FrameDuration`, `SensorTimestamp` 
 
 ## Otevřené
 
-- [ ] **Barevný test Bayerovy fáze se světlem** (sundat krytku, barevný předmět / červené a modré světlo) – potvrdí BGGR při identity.
-- [ ] Rozhodnout výchozí orientaci: identity (BGGR, shodné s rpicam-still) vs. hvflip (RGGB, nativní senzor).
-- [ ] Saturace při světle (rovnoměrně přeexponovaný snímek → 4095 v celé ploše).
+- [x] Barevný test Bayerovy fáze – BGGR potvrzeno.
+- [x] Výchozí orientace – identity.
+- [x] Saturace při světle – 4095.
 - [ ] Ostatní režimy (2028×1520 atd.) mají v `modes/imx477.json` stav `probed`; ověření geometrie v F7.
 - [x] Vztah `FrameWallClock` k expozici: konec expozice (viz Metadata).
