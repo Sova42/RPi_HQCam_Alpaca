@@ -1,0 +1,18 @@
+# rpihq-alpaca
+
+ASCOM Alpaca Camera V4 server pro Raspberry Pi HQ kameru (IMX477). Plán vývoje: [docs/Plan.md](docs/Plan.md).
+
+## Vývojové prostředí
+
+- Repozitář žije přímo na RPi v `~/rpihq-alpaca` (`receive.denyCurrentBranch=updateInstead`),
+  takže `git push rpi main` z pracovního klonu rovnou aktualizuje pracovní strom na RPi.
+- Python venv `.venv` je vytvořen s `--system-site-packages` (Picamera2, NumPy a libcamera z apt).
+- Skripty v `tools/` běží neinteraktivně a vypisují JSON na stdout.
+
+```sh
+# kontrola prostředí (F0)
+ssh zdenek@Pi4-HQCam.local 'cd rpihq-alpaca && .venv/bin/python tools/env_check.py'
+```
+
+Nová deska: `sudo apt install python3-picamera2 python3-numpy git` (na Zero s `--no-install-recommends`),
+pak `python3 -m venv --system-site-packages .venv`.
