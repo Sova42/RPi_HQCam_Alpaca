@@ -53,8 +53,10 @@ def fits_time(dt: datetime) -> str:
 
 class AscomCamera:
     def __init__(self, worker: CameraWorker, *, name: str = "RPi HQ Camera", description: str | None = None,
-                 driver_version: str = "0.3.0", unique_id: str = ""):
+                 driver_version: str = "0.3.0", unique_id: str = "", timesync=None):
+        from server.timesync import TimeSync
         self.worker = worker
+        self.timesync = timesync or TimeSync()
         self.name = name
         self.description = description or "Raspberry Pi HQ Camera (IMX477), RAW Bayer 12 bit, Alpaca Camera V4"
         self.driver_version = driver_version
@@ -213,7 +215,7 @@ class AscomCamera:
         pc = self._percent(s)
         if pc is not None:
             items.append(("PercentCompleted", pc))
-        items.append(("TimeStamp", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]))
+        items.append(("TimeStamp", self.timesync.now_utc().strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]))
         return [{"Name": n, "Value": v} for n, v in items]
 
     # -------------------------------------------------- geometrie a senzor
@@ -434,7 +436,8 @@ class AscomCamera:
         return self._last().exposure_us / 1e6
 
     def get_lastexposurestarttime(self, p):
-        return fits_time(self._last().start_utc)
+        # korekce času z klienta, pokud systém nemá NTP (server/timesync.py)
+        return fits_time(self.timesync.correct(self._last().start_utc))
 
     def get_subexposureduration(self, p):
         raise NotImplementedAlpaca("SubExposureDuration")
