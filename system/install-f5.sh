@@ -5,6 +5,7 @@
 #  2. power-save vypnutý na všech WiFi profilech (nižší latence a vyšší propustnost)
 #  3. nouzový hotspot, když známá síť není dostupná (systemd timer)
 #  4. timesyncd: pool + hostitel USB gadgetu jako NTP
+#  5. polkit: uživatel serveru smí přepínat WiFi profily z /setup
 set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "spusťte přes sudo"; exit 1; }
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -53,6 +54,19 @@ echo "== 4. čas (timesyncd)"
 install -d /etc/systemd/timesyncd.conf.d
 install -m 644 "$HERE/time/rpihq-timesyncd.conf" /etc/systemd/timesyncd.conf.d/rpihq.conf
 systemctl restart systemd-timesyncd
+
+echo "== 5. oprávnění pro webové nastavení WiFi (polkit)"
+SVC_USER=${SUDO_USER:-zdenek}
+cat > /etc/polkit-1/rules.d/50-rpihq-alpaca.rules <<POLKIT
+// rpihq-alpaca: uživatel serveru smí zapínat/vypínat existující profily NetworkManageru
+// (stránka /setup → WiFi); měnit profily ani vytvářet nové nesmí.
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.NetworkManager.network-control" && subject.user == "$SVC_USER") {
+    return polkit.Result.YES;
+  }
+});
+POLKIT
+echo "   uživatel $SVC_USER"
 
 echo
 echo "Hotovo. Hotspot: SSID $SSID, heslo $PSK, RPi = 10.43.0.1 (Alpaca http://10.43.0.1:11111)"

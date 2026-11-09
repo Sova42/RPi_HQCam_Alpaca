@@ -36,6 +36,9 @@ class Config:
     profile: str = ""
     profile_description: str = ""
     board_model: str = ""
+    max_exposure_s: float = 0.0          # uživatelský limit z webu (0 = ověřený limit režimu)
+    password_hash: str = ""              # [setup] password ve web.toml
+    overlay_path: Path | None = None     # web.toml
     unique_id: str = ""
     path: Path | None = None
 
@@ -98,6 +101,9 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
     user = {}
     if path is not None and path.exists():
         user = tomllib.loads(path.read_text())
+    overlay_path = overlay_path_for(path)
+    if overlay_path.exists():
+        user = _merge(user, tomllib.loads(overlay_path.read_text()))   # změny z webu mají přednost
     model = board_model()
     name = profile or user.get("server", {}).get("profile", "auto")
     if name == "auto":
@@ -114,11 +120,24 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
         user_limits=_limits(cam.get("limits", {})),
         release_previous_on_start=bool(wrk.get("release_previous_on_start", False)),
         profile=name, profile_description=str(prof.get("profile", {}).get("description", "")),
-        board_model=model, path=path)
+        board_model=model, path=path, overlay_path=overlay_path,
+        max_exposure_s=float(cam.get("max_exposure_s", 0.0)),
+        password_hash=str(data.get("setup", {}).get("password", "")))
     if "preview_size" in cfg.backend_options:
         cfg.backend_options["preview_size"] = tuple(cfg.backend_options["preview_size"])
     cfg.unique_id = _unique_id(path)
     return cfg
+
+
+def overlay_path_for(path: Path | None) -> Path:
+    """web.toml vedle konfigurace, pokud je adresář zapisovatelný, jinak v ~/.config/rpihq-alpaca."""
+    if path is not None and os.access(path.parent, os.W_OK):
+        return path.parent / "web.toml"
+    return USER_DIR / "web.toml"
+
+
+def profile_names() -> list[str]:
+    return sorted(p.stem for p in PROFILES_DIR.glob("*.toml"))
 
 
 def _unique_id(path: Path | None) -> str:

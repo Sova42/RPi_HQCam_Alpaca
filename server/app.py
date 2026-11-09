@@ -19,6 +19,7 @@ from camera.backend import PICAMERA2, SIM, BackendSpec
 from camera.worker import CameraWorker
 
 from . import config as config_mod
+from . import settings as settings_mod
 from .alpaca.camera import AscomCamera
 from .alpaca.http import create_app
 from .discovery import DiscoveryResponder
@@ -64,6 +65,22 @@ class QuietHandler(WSGIRequestHandler):
         handler.run(self.server.get_app())
 
 
+def user_limits_from(cfg: config_mod.Config) -> dict:
+    """Uživatelský limit expozice z webu → LimitSet pro každý ověřený režim (zúžení, nikdy rozšíření)."""
+    limits = dict(cfg.user_limits)
+    if cfg.max_exposure_s > 0:
+        from camera.limits import LimitSet, Range
+        from camera.modes import load_sensor
+        for m in load_sensor().modes:
+            v = m.verified_limits or (m.backend_limits if cfg.allow_unverified else None)
+            if v is None or m.id in limits:
+                continue
+            hi = min(v.exposure_us.hi, int(cfg.max_exposure_s * 1e6))
+            if hi >= v.exposure_us.lo:
+                limits[m.id] = LimitSet(Range(v.exposure_us.lo, hi), v.gain)
+    return limits
+
+
 def build(cfg: config_mod.Config):
     target = SIM if cfg.backend == "sim" else PICAMERA2
     opts = dict(cfg.backend_options)
@@ -71,13 +88,13 @@ def build(cfg: config_mod.Config):
         opts.setdefault("include_probed", cfg.allow_unverified)
         # simulátor nemá packed/buffer/náhled – volby profilu pro Picamera2 vynechat
         opts = {k: v for k, v in opts.items() if k not in ("packed", "buffer_count", "preview_size")}
-    worker = CameraWorker(BackendSpec(target, opts), user_limits=cfg.user_limits,
+    worker = CameraWorker(BackendSpec(target, opts), user_limits=user_limits_from(cfg),
                           allow_unverified=cfg.allow_unverified,
                           release_previous_on_start=cfg.release_previous_on_start)
     device = AscomCamera(worker, name=cfg.name, driver_version=VERSION, unique_id=cfg.unique_id)
     info = {"ServerName": "rpihq-alpaca", "Manufacturer": "rpihq-alpaca",
             "ManufacturerVersion": VERSION, "Location": cfg.location}
-    return worker, device, create_app(device, info, cfg.port, cfg.json_block_bytes)
+    return worker, device, create_app(device, info, cfg.port, cfg.json_block_bytes, cfg=cfg)
 
 
 def main(argv=None):
@@ -89,7 +106,14 @@ def main(argv=None):
     ap.add_argument("--no-discovery", action="store_true")
     ap.add_argument("--connect", action="store_true", help="připojit kameru hned po startu")
     ap.add_argument("--log-level", default="INFO")
+    ap.add_argument("--set-password-stdin", action="store_true",
+                    help="nastavit heslo webového nastavení (heslo na stdin) a skončit")
     a = ap.parse_args(argv)
+    if a.set_password_stdin:
+        path = config_mod.overlay_path_for(config_mod.find_config(a.config))
+        settings_mod.set_password(path, sys.stdin.readline().rstrip("\n"))
+        print(f"heslo uloženo do {path}")
+        return 0
     logging.basicConfig(level=a.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     cfg = config_mod.load(a.config, a.profile)

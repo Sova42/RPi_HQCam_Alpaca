@@ -10,6 +10,7 @@ import time
 import falcon
 
 from server import diagnostics, imagebytes
+from server import settings as settings_mod
 from server.jsonimage import imagearray_json_response
 
 from .camera import AscomCamera, ImagePayload
@@ -116,10 +117,11 @@ class ManagementResource:
 
 
 class SetupResource:
-    def __init__(self, device: AscomCamera, server_info: dict, port: int):
+    def __init__(self, device: AscomCamera, server_info: dict, port: int, cfg=None):
         self.device = device
         self.server_info = server_info
         self.port = port
+        self.cfg = cfg
 
     def on_get(self, req, resp, **_):
         s = self.device.worker.snapshot()
@@ -160,7 +162,103 @@ class SetupResource:
             "korekce se použije pro LastExposureStartTime. Systémové hodiny se nemění.</p>"
             "<button id=sync>Synchronizovat čas z tohoto počítače</button> <span id=out></span>"
             f"<script>{_SYNC_JS}</script>"
-            "<p><a href='/api/rpihq/diagnostics'>Diagnostika (JSON)</a></p></html>")
+            + self._settings_html(req.get_param("msg"))
+            + "<p><a href='/api/rpihq/diagnostics'>Diagnostika (JSON)</a></p></html>")
+
+    def _settings_html(self, msg: str | None) -> str:
+        cfg = self.cfg
+        if cfg is None:
+            return ""
+        h = ["<h2>Nastavení</h2>"]
+        if msg:
+            h.append(f"<p><b>{html.escape(msg)}</b></p>")
+        if not cfg.password_hash:
+            h.append("<p>Nastavení je jen pro čtení – nejprve nastavte heslo na RPi:<br>"
+                     "<code>echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin</code></p>")
+        cur = {"name": cfg.name, "location": cfg.location, "profile": cfg.profile,
+               "discovery": cfg.discovery, "max_exposure_s": cfg.max_exposure_s}
+        ov = settings_mod.read_overlay(cfg.overlay_path) if cfg.overlay_path else {}
+        for key, (sec, k, *_x) in settings_mod.EDITABLE.items():
+            if k in ov.get(sec, {}):
+                cur[key] = ov[sec][k]
+        dis = "" if cfg.password_hash else " disabled"
+        h.append("<form method=post action='/setup/settings'><input type=hidden name=_submitted value=1><table>")
+        for key, (_s, _k, typ, label, restart) in settings_mod.EDITABLE.items():
+            v = cur.get(key, "")
+            if typ is bool:
+                inp = f"<input type=checkbox name={key}{' checked' if v else ''}{dis}>"
+            else:
+                inp = f"<input name={key} value='{html.escape(str(v), quote=True)}' size=30{dis}>"
+            h.append(f"<tr><th>{html.escape(label)}{' *' if restart else ''}</th><td>{inp}</td></tr>")
+        h.append(f"</table><button{dis}>Uložit</button> <small>* projeví se po restartu serveru; "
+                 f"profil nyní: {html.escape(cfg.profile)}</small></form>")
+        wifi = settings_mod.wifi_profiles()
+        if wifi:
+            h.append("<h2>WiFi</h2><form method=post action='/setup/network'><table>")
+            for p in wifi:
+                n = html.escape(p["name"], quote=True)
+                act = "down" if p["active"] else "up"
+                h.append(f"<tr><td>{n}</td><td>{'aktivní' if p['active'] else ''}</td><td>"
+                         f"<button name=conn value='{act}:{n}'{dis}>{'Odpojit' if p['active'] else 'Připojit'}"
+                         f"</button></td></tr>")
+            h.append("</table></form><p><small>Přepnutí sítě může přerušit spojení s touto stránkou.</small></p>")
+        return "".join(h)
+
+
+def _auth_ok(req, cfg) -> bool:
+    return cfg is not None and settings_mod.check_basic_auth(req.get_header("Authorization"), cfg.password_hash)
+
+
+def _deny(resp, cfg):
+    if cfg is None or not cfg.password_hash:
+        resp.status = falcon.HTTP_403
+        resp.content_type = "text/plain; charset=utf-8"
+        resp.text = "webové nastavení není povoleno – nastavte heslo (--set-password-stdin)"
+    else:
+        resp.status = falcon.HTTP_401
+        resp.set_header("WWW-Authenticate", 'Basic realm="rpihq-alpaca", charset="UTF-8"')
+        resp.content_type = "text/plain; charset=utf-8"
+        resp.text = "vyžaduje heslo"
+
+
+class SettingsResource:
+    """POST /setup/settings – uloží formulář do web.toml (změny se projeví po restartu)."""
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+
+    def on_post(self, req, resp):
+        if not _auth_ok(req, self.cfg):
+            return _deny(resp, self.cfg)
+        from server import config as config_mod
+        form = req.get_media(default_when_empty={}) or {}
+        ov, errors = settings_mod.apply_form(settings_mod.read_overlay(self.cfg.overlay_path), form,
+                                             config_mod.profile_names())
+        if errors:
+            msg = "Neuloženo: " + "; ".join(errors)
+        else:
+            settings_mod.write_overlay(self.cfg.overlay_path, ov)
+            msg = "Uloženo – projeví se po restartu serveru"
+            log.info("webové nastavení uloženo do %s", self.cfg.overlay_path)
+        raise falcon.HTTPSeeOther("/setup?" + falcon.util.uri.encode_value("msg") + "=" +
+                                  falcon.util.uri.encode_value(msg))
+
+
+class NetworkResource:
+    """POST /setup/network conn=up:<profil>|down:<profil> – jen existující WiFi profily NM."""
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+
+    def on_post(self, req, resp):
+        if not _auth_ok(req, self.cfg):
+            return _deny(resp, self.cfg)
+        form = req.get_media(default_when_empty={}) or {}
+        action, _, name = str(form.get("conn", "")).partition(":")
+        ok, out = settings_mod.wifi_action(action, name)
+        log.info("WiFi %s %s: %s %s", action, name, ok, out)
+        msg = f"WiFi {action} {name}: {'OK' if ok else 'chyba'} {out}"
+        raise falcon.HTTPSeeOther("/setup?msg=" + falcon.util.uri.encode_value(msg[:300]))
 
 
 # Měření odchylky: 8× GET serverového času, vybere se vzorek s nejmenším RTT,
@@ -188,13 +286,23 @@ document.getElementById('sync').onclick = async () => {
 class TimeResource:
     """/api/rpihq/time – GET čas serveru a stav, PUT korekce (offset_s, rtt_s, source), DELETE zrušení."""
 
-    def __init__(self, device: AscomCamera):
+    def __init__(self, device: AscomCamera, cfg=None):
         self.ts = device.timesync
+        self.cfg = cfg
+
+    def _guard(self, req, resp) -> bool:
+        """S nastaveným heslem vyžaduje korekce času přihlášení; bez hesla je volná (terén)."""
+        if self.cfg is not None and self.cfg.password_hash and not _auth_ok(req, self.cfg):
+            _deny(resp, self.cfg)
+            return False
+        return True
 
     def on_get(self, req, resp):
         _send_plain_json(resp, {"server_time_unix": time.time(), **self.ts.status()})
 
     def on_put(self, req, resp):
+        if not self._guard(req, resp):
+            return
         form = req.get_media(default_when_empty={}) if req.content_length else {}
         try:
             off = float(form["offset_s"])
@@ -208,6 +316,8 @@ class TimeResource:
         _send_plain_json(resp, self.ts.status())
 
     def on_delete(self, req, resp):
+        if not self._guard(req, resp):
+            return
         self.ts.clear_offset()
         _send_plain_json(resp, self.ts.status())
 
@@ -226,18 +336,21 @@ def _send_plain_json(resp, body, status=falcon.HTTP_200):
     resp.text = json.dumps(body, ensure_ascii=False, default=str)
 
 
-def create_app(device: AscomCamera, server_info: dict, port: int, block_bytes: int = 1 << 20) -> falcon.App:
+def create_app(device: AscomCamera, server_info: dict, port: int, block_bytes: int = 1 << 20,
+               cfg=None) -> falcon.App:
     app = falcon.App()
     app.req_options.strip_url_path_trailing_slash = True
     app.add_route("/api/v1/{devtype}/{devnum}/{member}", DeviceResource(device, block_bytes))
     mgmt = ManagementResource(server_info, device)
     app.add_route("/management/{what}", mgmt)
     app.add_route("/management/v1/{sub}", _Sub(mgmt))
-    setup = SetupResource(device, server_info, port)
+    setup = SetupResource(device, server_info, port, cfg)
     app.add_route("/", setup)
     app.add_route("/setup", setup)
     app.add_route("/setup/v1/{devtype}/{devnum}/setup", setup)
-    app.add_route("/api/rpihq/time", TimeResource(device))
+    app.add_route("/api/rpihq/time", TimeResource(device, cfg))
+    app.add_route("/setup/settings", SettingsResource(cfg))
+    app.add_route("/setup/network", NetworkResource(cfg))
     app.add_route("/api/rpihq/diagnostics", DiagnosticsResource(device))
     return app
 
