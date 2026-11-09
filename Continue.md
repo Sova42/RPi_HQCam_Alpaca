@@ -1,4 +1,4 @@
-# Pokračování práce – stav k 9. 11. 2026 (F5, F6 rozpracovány – čekají na HW / sudo)
+# Pokračování práce – stav k 9. 11. 2026 (F7 hotovo; F4–F6 čekají na uživatele / HW)
 
 ## Prostředí
 
@@ -75,14 +75,22 @@ Podrobně: `docs/F6_protokol.md`, data `docs/f6/`.
 - Profil `zero2` na RPi 4: ConformU 0 chyb, JSON = ImageBytes.
 - Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes tests.test_timesync tests.test_config` (67).
 
+### F7 – hotovo (RPi 4)
+Podrobně: `docs/F7_protokol.md`, data `docs/f7/`.
+- **2028×1520 RAW12 (bin 2×2) ověřen** (`tools/f7_mode_check.py`: horké pixely 31/48 na pozici binningu stejné barvy, 0 posunutých, BGGR; expozice 56 µs – 600 s) → `ReadoutModes` = [4056×3040, 2028×1520 (bin 2x2)], výchozí index 0; PixelSize 3,1 µm v binned režimu.
+- Action `rpi.*`: get_capabilities, get_sensor_modes, get_last_frame_metadata, get_diagnostics, get_time, set_time, clear_time (Parameters JSON s povolenými klíči).
+- Webové nastavení: heslo `--set-password-stdin` (PBKDF2, `web.toml`), formulář (jméno, umístění, profil, discovery, max. expozice), WiFi up/down existujících profilů (polkit v `install-f5.sh`). Bez hesla jen pro čtení.
+- ConformU (simulátor i kamera, 2 režimy): 0 chyb. Testy: 74 (`... tests.test_config tests.test_settings`).
+- Test na Zero 2 W uživatel odložil (9. 11.).
+
 ## Další postup
 
 ### Další kroky
 9. Uživatel: NINA **i SharpCap** na Windows PC (ImageBytes, Gains, expozice) → uzavře F4 / milník M2.
 10. Uživatel: `sudo system/install-f5.sh` na RPi; pak WiFi klient + hotspot: ConformU, NINA, `tools/f4_transfer.py`, `tools/f5_load.py --minutes 10`.
 11. Deska Zero 2 W (+ CSI 22→15): instalace, `tools/f6_memory.py --profile zero2`, ConformU přes WiFi/USB, 8 h `tools/f5_load.py --minutes 480`.
-12. F7 (lze bez dalšího HW): `ReadoutModes` pro další režimy (2028×1520 – ověřit geometrii a Bayer), `Action`/`SupportedActions` `rpi.*`, webové nastavení s heslem (síť, profil, limity, čas).
-13. F8: systemd služba, logování, instalační skript, read-only FS, dokumentace.
+12. F7 hotovo; volitelně ověřit ořezové režimy (2028×1080, 4056×2160, 1332×990) stejnou metodou.
+13. F8 (další krok, bez HW): systemd služba pod vlastním uživatelem, restart při pádu, omezené logování a rotace, watchdog, instalační skript (balíčky, venv, služba, UUID, gadget, síť), volitelný read-only FS, dokumentace (zapojení, první spuštění, darky/biasy, řešení problémů); pak `rpi.apply_profile`.
 
 ### Otevřené body
 - Ověřit geometrii ostatních režimů (2028×1520 binning atd.) – F7.

@@ -1,0 +1,161 @@
+{
+ "args": {
+  "host": "Pi4-HQCam.local",
+  "port": 11111,
+  "exp": 0.001,
+  "repeat": 2,
+  "roi": "full,3:5:641:479",
+  "readout_mode": 1
+ },
+ "runs": [
+  {
+   "roi": [
+    0,
+    0,
+    2028,
+    1520
+   ],
+   "i": 0,
+   "ready_s": 0.143,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 17,
+    "ServerTransactionID": 855,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 2028,
+    "Dimension2": 1520,
+    "Dimension3": 0
+   },
+   "shape": [
+    1520,
+    2028
+   ],
+   "identical": true,
+   "imagebytes_mb": 6.17,
+   "imagebytes_s": 0.196,
+   "imagebytes_mb_s": 31.5,
+   "json_mb": 12.33,
+   "json_download_s": 0.397,
+   "json_total_s": 1.586,
+   "mean": 256.39,
+   "max": 263
+  },
+  {
+   "roi": [
+    0,
+    0,
+    2028,
+    1520
+   ],
+   "i": 1,
+   "ready_s": 0.143,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 27,
+    "ServerTransactionID": 865,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 2028,
+    "Dimension2": 1520,
+    "Dimension3": 0
+   },
+   "shape": [
+    1520,
+    2028
+   ],
+   "identical": true,
+   "imagebytes_mb": 6.17,
+   "imagebytes_s": 0.197,
+   "imagebytes_mb_s": 31.2,
+   "json_mb": 12.33,
+   "json_download_s": 0.397,
+   "json_total_s": 1.644,
+   "mean": 256.38,
+   "max": 263
+  },
+  {
+   "roi": [
+    3,
+    5,
+    641,
+    479
+   ],
+   "i": 0,
+   "ready_s": 0.201,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 43,
+    "ServerTransactionID": 881,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 641,
+    "Dimension2": 479,
+    "Dimension3": 0
+   },
+   "shape": [
+    479,
+    641
+   ],
+   "identical": true,
+   "imagebytes_mb": 0.61,
+   "imagebytes_s": 0.032,
+   "imagebytes_mb_s": 19.2,
+   "json_mb": 1.23,
+   "json_download_s": 0.072,
+   "json_total_s": 0.249,
+   "mean": 256.38,
+   "max": 262
+  },
+  {
+   "roi": [
+    3,
+    5,
+    641,
+    479
+   ],
+   "i": 1,
+   "ready_s": 0.2,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 55,
+    "ServerTransactionID": 893,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 641,
+    "Dimension2": 479,
+    "Dimension3": 0
+   },
+   "shape": [
+    479,
+    641
+   ],
+   "identical": true,
+   "imagebytes_mb": 0.61,
+   "imagebytes_s": 0.029,
+   "imagebytes_mb_s": 20.9,
+   "json_mb": 1.23,
+   "json_download_s": 0.073,
+   "json_total_s": 0.186,
+   "mean": 256.37,
+   "max": 262
+  }
+ ],
+ "all_identical": true
+}

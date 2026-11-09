@@ -7,7 +7,7 @@ i přes JSON → porovnání. Nesouměrný výřez (lichý start, šířka ≠ v
 záměnu os; plný snímek měří propustnost.
 
   f4_transfer.py --host Pi4-HQCam.local [--port 11111] [--exp 0.001] [--repeat 3]
-                 [--roi full,3:5:641:479]
+                 [--roi full,3:5:641:479] [--readout-mode 0]
 """
 import argparse
 import json
@@ -61,9 +61,11 @@ def main():
     ap.add_argument("--exp", type=float, default=0.001)
     ap.add_argument("--repeat", type=int, default=3)
     ap.add_argument("--roi", default="full,3:5:641:479")
+    ap.add_argument("--readout-mode", type=int, default=0)
     a = ap.parse_args()
     c = Client(a.host, a.port)
     c.put("connected", Connected="true")
+    c.put("readoutmode", ReadoutMode=a.readout_mode)
     W, H = c.get("cameraxsize"), c.get("cameraysize")
     runs = []
     for roi in a.roi.split(","):
@@ -104,6 +106,7 @@ def main():
     c.put("starty", StartY=0)
     c.put("numx", NumX=W)
     c.put("numy", NumY=H)
+    c.put("readoutmode", ReadoutMode=0)
     c.put("connected", Connected="false")
     json.dump({"args": vars(a), "runs": runs, "all_identical": all(r["identical"] for r in runs)},
               sys.stdout, indent=1)
