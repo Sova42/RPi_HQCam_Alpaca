@@ -115,7 +115,7 @@ class Picamera2Backend(CameraBackend):
                     t_arr = time.monotonic()
                     phase("reading")
                     out = alloc(req.roi.shape)
-                    with MappedArray(request, "raw", reshape=False) as m:
+                    with MappedArray(request, "raw", reshape=False, write=False) as m:
                         decode_into(out, m.array, width=mode.width, height=mode.height, stride=stride,
                                     bits=mode.bit_depth, packed=packed, roi=req.roi)
                     t_dec = time.monotonic()
