@@ -163,7 +163,7 @@ class AlpacaTest(unittest.TestCase):
                      "canpulseguide", "cansetccdtemperature", "hasshutter"):
             self.assertIs(v(flag), False, flag)
         self.assertEqual(v("readoutmodes"), ["4056x3040 RAW12"])
-        self.assertEqual(v("supportedactions"), [])
+        self.assertIn("rpi.get_capabilities", v("supportedactions"))
         self.assertEqual(v("ccdtemperature"), 23.0)
         for m in ("gainmin", "gainmax", "offset", "offsetmin", "offsetmax", "offsets", "cooleron", "coolerpower",
                   "heatsinktemperature", "setccdtemperature", "fastreadout", "ispulseguiding",
@@ -172,6 +172,27 @@ class AlpacaTest(unittest.TestCase):
         self.err(self.put("stopexposure"), 0x400)
         self.err(self.put("pulseguide", Direction=0, Duration=10), 0x400)
         self.err(self.put("action", Action="x", Parameters=""), 0x40C)
+        self.assertEqual(v("pixelsizex"), 1.55)
+
+    def test_actions(self):
+        caps = json.loads(self.ok(self.put("action", Action="rpi.get_capabilities", Parameters=""))["Value"])
+        self.assertEqual((caps["sensor"], caps["bayer_pattern"], caps["max_adu"]), ("imx477", "BGGR", 4095))
+        self.assertEqual(len(caps["gains"]), 20)
+        modes = json.loads(self.ok(self.put("action", Action="RPi.Get_Sensor_Modes", Parameters="{}"))["Value"])
+        self.assertEqual(modes[0]["id"], "4056x3040_12bit")
+        d = json.loads(self.ok(self.put("action", Action="rpi.get_diagnostics", Parameters=""))["Value"])
+        self.assertIn("memory_kb", d)
+        st = json.loads(self.ok(self.put("action", Action="rpi.set_time",
+                                         Parameters='{"offset_s": 1.5, "rtt_s": 0.01}'))["Value"])
+        self.assertIsNotNone(st["client_offset"])
+        self.ok(self.put("action", Action="rpi.clear_time", Parameters=""))
+        self.err(self.put("action", Action="rpi.set_time", Parameters='{"offset_s": 1, "cmd": "rm"}'), 0x401)
+        self.err(self.put("action", Action="rpi.get_time", Parameters="not json"), 0x401)
+        self.err(self.put("action", Action="rpi.get_time", Parameters="[1]"), 0x401)
+        self.err(self.put("action", Action="rpi.shell", Parameters=""), 0x40C)
+        self.expose(0.002)
+        md = json.loads(self.ok(self.put("action", Action="rpi.get_last_frame_metadata", Parameters=""))["Value"])
+        self.assertEqual(md["requested_exposure_us"], 2000)
 
     def test_invalid_values(self):
         self.err(self.put("binx", BinX=2), 0x401)

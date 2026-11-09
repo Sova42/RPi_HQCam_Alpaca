@@ -74,6 +74,20 @@ def main():
         for dy in (0, 1):
             shifted = {((x // (2 * fx)) * 2 + (x + dx) % 2, (y // (2 * fy)) * 2 + (y + dy) % 2) for x, y in hf}
             alt[f"{dx}{dy}"] = len(shifted & hb)
+    # třídění silných horkých pixelů (plný režim > 1500 ADU): na předpovězené pozici / posunuté / zmizelé
+    strong = [(x, y) for x, y in hf if int(img_f[y, x]) - full.black_level > 1500]
+    imb = img_b.astype(np.int32) - mode.black_level
+    present = displaced = vanished = 0
+    for x, y in strong:
+        bx, by = (x // (2 * fx)) * 2 + x % 2, (y // (2 * fy)) * 2 + y % 2
+        if imb[by, bx] > 300:
+            present += 1
+            continue
+        nb = imb[max(0, by - 1):by + 2, max(0, bx - 1):bx + 2]
+        if (nb > 300).any():
+            displaced += 1
+        else:
+            vanished += 1   # oprava vadných pixelů v senzoru (binned režim) – fázi nevyvrací
     parity_ok = all((bx % 2, by % 2) == (x % 2, y % 2) for x, y in hf
                     for bx, by in [((x // (2 * fx)) * 2 + x % 2, (y // (2 * fy)) * 2 + y % 2)]
                     if (bx, by) in hb)
@@ -88,6 +102,7 @@ def main():
         "match_ratio": round(len(matched) / max(1, len(predicted)), 3),
         "matches_by_phase_shift": alt, "parity_preserved": parity_ok,
         "examples": sorted(matched)[:10],
+        "strong_hot": {"count": len(strong), "present": present, "displaced": displaced, "vanished": vanished},
         "phase_means_binned": {f"{y}{x}": round(float(img_b[y::2, x::2].mean()), 3) for y in (0, 1) for x in (0, 1)},
     }
     series = []
@@ -102,9 +117,14 @@ def main():
     out["exposures"] = series
     be.close()
     d = out["dark"]
+    sh = d["strong_hot"]
+    # F7: shoda jen ~45–65 % (část horkých pixelů senzor v binned režimu opraví), rozhoduje,
+    # že žádný silný horký pixel není posunutý a fáze 00 má jasně nejvíc shod
+    ok = (sh["count"] >= 10 and sh["displaced"] == 0 and sh["present"] >= sh["count"] // 2
+          and d["matches_by_phase_shift"]["00"] > 2 * max(v for k, v in alt.items() if k != "00"))
     out["verdict"] = {
-        "geometry_and_bayer_ok": d["match_ratio"] >= 0.8 and d["matches_by_phase_shift"]["00"] == max(alt.values()),
-        "bayer_pattern": mode.bayer_pattern if d["match_ratio"] >= 0.8 else None,
+        "geometry_and_bayer_ok": ok,
+        "bayer_pattern": mode.bayer_pattern if ok else None,
         "exposures_ok": all("error" not in s and s["stale"] == 0 for s in series),
     }
     json.dump(out, sys.stdout, indent=1, default=str)

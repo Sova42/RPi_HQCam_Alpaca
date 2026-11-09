@@ -57,6 +57,12 @@ class ModeInfo:
     formats: dict = field(default_factory=dict, compare=False, hash=False)
 
     @property
+    def bin_factor(self) -> int:
+        """Binning senzoru (readout „2x2 bin…“ → 2), jinak 1."""
+        r = self.readout.lower()
+        return 2 if "2x2 bin" in r else 1
+
+    @property
     def verified(self) -> bool:
         return self.status == "verified" and self.verified_limits is not None
 

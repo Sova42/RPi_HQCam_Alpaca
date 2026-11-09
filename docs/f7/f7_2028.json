@@ -1,0 +1,137 @@
+{
+ "mode": "2028x1520_12bit",
+ "full": "4056x3040_12bit",
+ "readout": "2x2 bin",
+ "sensor_crop": [
+  8,
+  16,
+  4056,
+  3040
+ ],
+ "versions": {
+  "picamera2": "0.3.38",
+  "libcamera": "0.7.2+rpt20261009-1",
+  "model": "imx477"
+ },
+ "dark": {
+  "exposure_us": 20000000,
+  "gain": 16.0,
+  "full": {
+   "hot": 121,
+   "black_mean": 257.26,
+   "max": 4095,
+   "metadata_exposure_us": 19999270,
+   "temp_c": 21.0
+  },
+  "binned": {
+   "hot": 259,
+   "black_mean": 257.17,
+   "max": 4095,
+   "black_level_md": 256,
+   "metadata_exposure_us": 19999519,
+   "stride": 4064,
+   "temp_c": 22.0
+  },
+  "predicted_in_binned": 118,
+  "matched": 51,
+  "match_ratio": 0.432,
+  "matches_by_phase_shift": {
+   "00": 51,
+   "01": 13,
+   "10": 7,
+   "11": 0
+  },
+  "parity_preserved": true,
+  "examples": [
+   [
+    47,
+    1428
+   ],
+   [
+    50,
+    404
+   ],
+   [
+    99,
+    792
+   ],
+   [
+    100,
+    792
+   ],
+   [
+    100,
+    793
+   ],
+   [
+    114,
+    1253
+   ],
+   [
+    114,
+    1254
+   ],
+   [
+    137,
+    1139
+   ],
+   [
+    278,
+    1081
+   ],
+   [
+    279,
+    1083
+   ]
+  ],
+  "phase_means_binned": {
+   "00": 256.165,
+   "01": 257.742,
+   "10": 256.289,
+   "11": 258.478
+  }
+ },
+ "exposures": [
+  {
+   "req_us": 56,
+   "md_us": 56,
+   "diff_us": 0,
+   "stale": 0,
+   "total_s": 0.125,
+   "mean": 256.26,
+   "max": 263
+  },
+  {
+   "req_us": 1000,
+   "md_us": 988,
+   "diff_us": -12,
+   "stale": 0,
+   "total_s": 0.126,
+   "mean": 256.38,
+   "max": 263
+  },
+  {
+   "req_us": 1000000,
+   "md_us": 999686,
+   "diff_us": -314,
+   "stale": 0,
+   "total_s": 1.116,
+   "mean": 256.41,
+   "max": 266
+  },
+  {
+   "req_us": 10000000,
+   "md_us": 9999604,
+   "diff_us": -396,
+   "stale": 0,
+   "total_s": 10.141,
+   "mean": 256.6,
+   "max": 519
+  }
+ ],
+ "verdict": {
+  "geometry_and_bayer_ok": false,
+  "bayer_pattern": null,
+  "exposures_ok": true
+ }
+}

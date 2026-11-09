@@ -87,7 +87,7 @@ class DeviceResource:
             resp.content_length = length
             resp.stream = stream
             return
-        if req.method == "GET":
+        if req.method == "GET" or value is not None:   # PUT s výsledkem: Action, Command*
             send_json(resp, envelope(ctid, Value=value))
         else:
             send_json(resp, envelope(ctid))

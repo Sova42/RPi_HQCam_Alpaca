@@ -14,6 +14,7 @@ IMX477 (``modes/imx477.json`` → ``gain_steps``), ``Gain`` = index; GainMin/Gai
 """
 from __future__ import annotations
 
+import json
 import queue
 import threading
 import time
@@ -38,7 +39,11 @@ _STATE_MAP = {State.IDLE: CAM_IDLE, State.PREPARING: CAM_WAITING, State.EXPOSING
 
 # členy, které fungují i bez připojení
 _STATIC = {"description", "driverinfo", "driverversion", "interfaceversion", "name", "supportedactions",
-           "connected", "connecting", "connect", "disconnect"}
+           "connected", "connecting", "connect", "disconnect", "action"}
+
+# Typovaná rozšíření (Action) – jen tato jména, parametry JSON s povolenými klíči.
+SUPPORTED_ACTIONS = ("rpi.get_capabilities", "rpi.get_sensor_modes", "rpi.get_last_frame_metadata",
+                     "rpi.get_diagnostics", "rpi.get_time", "rpi.set_time", "rpi.clear_time")
 
 
 @dataclass(frozen=True)
@@ -153,10 +158,81 @@ class AscomCamera:
         return self.name
 
     def get_supportedactions(self, p):
-        return []
+        return list(SUPPORTED_ACTIONS)
 
     def put_action(self, p):
-        raise ActionNotImplemented(p.str("Action"))
+        """ASCOM Action: jméno bez ohledu na velikost písmen, Parameters = JSON objekt (nebo prázdné)."""
+        name = p.str("Action").strip().lower()
+        if name not in SUPPORTED_ACTIONS:
+            raise ActionNotImplemented(p.str("Action"))
+        raw = (p.raw("Parameters") or "").strip()
+        try:
+            args = json.loads(raw) if raw else {}
+        except ValueError:
+            raise InvalidValue(f"Parameters není JSON: {raw[:80]!r}") from None
+        if not isinstance(args, dict):
+            raise InvalidValue("Parameters musí být JSON objekt")
+        allowed = {"rpi.set_time": {"offset_s", "rtt_s", "source"}}.get(name, set())
+        extra = set(args) - allowed
+        if extra:
+            raise InvalidValue(f"{name}: nepovolené parametry {sorted(extra)}")
+        result = getattr(self, "_action_" + name.split(".", 1)[1])(args)
+        return json.dumps(result, ensure_ascii=False, default=str)
+
+    def _need_info(self):
+        info = self._snap().info
+        if info is None:
+            raise NotConnected("údaje o kameře jsou k dispozici po prvním připojení")
+        return info
+
+    def _action_get_capabilities(self, args):
+        info = self._need_info()
+        mode = self._mode()
+        lim = self._limits()
+        return {"backend": info.backend, "sensor": info.sensor.sensor, "transform": info.transform,
+                "mode": mode.id, "bayer_pattern": mode.bayer_pattern, "bin_factor": mode.bin_factor,
+                "max_adu": mode.max_adu, "black_level": mode.black_level,
+                "exposure_us": [lim.exposure_us.lo, lim.exposure_us.hi],
+                "gains": [round(g, 6) for g in self._gains()], "has_temperature": info.has_temperature,
+                "can_abort": True, "image_transfer": ["imagebytes", "json"], "versions": info.versions}
+
+    def _action_get_sensor_modes(self, args):
+        info = self._need_info()
+        return [{"id": m.id, "width": m.width, "height": m.height, "bit_depth": m.bit_depth,
+                 "readout": m.readout, "bin_factor": m.bin_factor, "sensor_crop": list(m.sensor_crop),
+                 "bayer_pattern": m.bayer_pattern, "status": m.status,
+                 "exposure_us_backend": [m.backend_limits.exposure_us.lo, m.backend_limits.exposure_us.hi],
+                 "exposure_us_verified": None if m.verified_limits is None else
+                 [m.verified_limits.exposure_us.lo, m.verified_limits.exposure_us.hi]}
+                for m in info.sensor.modes]
+
+    def _action_get_last_frame_metadata(self, args):
+        f = self._snap().last_frame
+        if f is None:
+            raise InvalidOperation("zatím nebyla pořízena žádná expozice")
+        d = f.summary()
+        d["start_utc_corrected"] = self.timesync.correct(f.start_utc).isoformat()
+        d["metadata"] = dict(f.metadata)
+        return d
+
+    def _action_get_diagnostics(self, args):
+        from server import diagnostics
+        return diagnostics.collect(self.worker, self.timesync)
+
+    def _action_get_time(self, args):
+        return self.timesync.status()
+
+    def _action_set_time(self, args):
+        try:
+            self.timesync.set_offset(float(args["offset_s"]), float(args.get("rtt_s", 0.0)),
+                                     "action " + str(args.get("source", ""))[:40])
+        except (KeyError, TypeError, ValueError) as e:
+            raise InvalidValue(f"rpi.set_time: {e}") from None
+        return self.timesync.status()
+
+    def _action_clear_time(self, args):
+        self.timesync.clear_offset()
+        return self.timesync.status()
 
     def put_commandblind(self, p):
         raise NotImplementedAlpaca("CommandBlind")
@@ -243,10 +319,11 @@ class AscomCamera:
         return self._mode().height
 
     def get_pixelsizex(self, p):
-        return self._snap().info.sensor.pixel_size_um[0]
+        # binned režim senzoru: efektivní pixel = binning × fyzický pixel (2028×1520 → 3,1 µm)
+        return round(self._snap().info.sensor.pixel_size_um[0] * self._mode().bin_factor, 6)
 
     def get_pixelsizey(self, p):
-        return self._snap().info.sensor.pixel_size_um[1]
+        return round(self._snap().info.sensor.pixel_size_um[1] * self._mode().bin_factor, 6)
 
     def get_maxadu(self, p):
         return self._mode().max_adu
@@ -317,7 +394,8 @@ class AscomCamera:
                 self._num_x = self._num_y = None
 
     def get_readoutmodes(self, p):
-        return [f"{m.width}x{m.height} RAW{m.bit_depth}" for m in self._modes()]
+        return [f"{m.width}x{m.height} RAW{m.bit_depth}" + (f" (bin {m.bin_factor}x{m.bin_factor})"
+                                                          if m.bin_factor > 1 else "") for m in self._modes()]
 
     def get_canfastreadout(self, p):
         return False
