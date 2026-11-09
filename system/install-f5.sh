@@ -7,16 +7,23 @@
 #  4. timesyncd: pool + hostitel USB gadgetu jako NTP
 #  5. polkit: uživatel serveru smí přepínat WiFi profily z /setup
 set -euo pipefail
-[ "$(id -u)" = 0 ] || { echo "spusťte přes sudo"; exit 1; }
-HERE=$(cd "$(dirname "$0")" && pwd)
+HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+case " $* " in *" --with-network "*|*" -h "*|*" --help "*) ;; *)
+  [ "$(id -u)" = 0 ] || { echo "spusťte přes sudo: sudo $0 $*"; exit 1; } ;; esac
 PSK=""; FALLBACK=1
 while [ $# -gt 0 ]; do
   case "$1" in
     --psk) PSK="$2"; shift 2 ;;
     --no-fallback) FALLBACK=0; shift ;;
-    *) echo "neznámá volba $1"; exit 1 ;;
+    --with-network)
+      echo "Volba --with-network patří hlavnímu instalátoru: sudo $(cd "$HERE/.." && pwd)/install.sh --with-network"
+      echo "(ten nainstaluje službu a pak spustí tento skript). Samotná síť: sudo $0 [--psk HESLO] [--no-fallback]"
+      exit 1 ;;
+    -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+    *) echo "neznámá volba $1 – použití: sudo $0 [--psk HESLO] [--no-fallback]"; exit 1 ;;
   esac
 done
+[ "$(id -u)" = 0 ] || { echo "spusťte přes sudo: sudo $0"; exit 1; }
 SSID="RPiHQ-$(hostname)"
 if [ -z "$PSK" ]; then
   PSK=$(nmcli -s -g 802-11-wireless-security.psk con show rpihq-hotspot 2>/dev/null || true)

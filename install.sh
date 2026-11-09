@@ -12,6 +12,7 @@
 #  6. --with-network: system/install-f5.sh (hotspot, power-save, čas, polkit pro uživatele rpihq)
 # Idempotentní – opakované spuštění = aktualizace (konfigurace a stav zůstávají).
 set -euo pipefail
+case " $* " in *" -h "*|*" --help "*) sed -n '2,15p' "$0"; exit 0 ;; esac
 [ "$(id -u)" = 0 ] || { echo "spusťte přes sudo: sudo $0 $*"; exit 1; }
 SRC=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 DEST=/opt/rpihq-alpaca
@@ -28,7 +29,8 @@ for a in "$@"; do
       systemctl daemon-reload
       rm -rf "$DEST"
       echo "odinstalováno (ponecháno: $ETC, /var/lib/rpihq-alpaca, uživatel rpihq)"; exit 0 ;;
-    *) echo "neznámá volba $a"; exit 1 ;;
+    -h|--help) sed -n '2,15p' "$0"; exit 0 ;;
+    *) echo "neznámá volba $a – použití: sudo $0 [--with-network] [--no-pip] [--uninstall]"; exit 1 ;;
   esac
 done
 MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo "?")
