@@ -155,11 +155,12 @@ class SimBackend(CameraBackend):
         phase("reading")
         self._sleep(self.read_s, req.frame_id)
         out = alloc(req.roi.shape)
-        synth_image(mode, req.roi, actual, req.gain, req.frame_id, self.seed, out=out)
+        gain = self.sensor.gain_model.quantize(req.gain)
+        synth_image(mode, req.roi, actual, gain, req.frame_id, self.seed, out=out)
         t_end = time.monotonic()
         return CaptureMeta(
-            exposure_us=actual, gain=float(req.gain), end_wallclock_ns=end_ns,
+            exposure_us=actual, gain=float(gain), end_wallclock_ns=end_ns,
             sensor_timestamp_ns=time.monotonic_ns(), sensor_temperature_c=self.temperature_c,
             black_level=mode.black_level, stale_frames=0,
             timings={"exposure_s": round(t_exp - t0, 4), "decode_s": round(t_end - t_exp, 4)},
-            metadata={"ExposureTime": actual, "AnalogueGain": float(req.gain), "backend": "sim"})
+            metadata={"ExposureTime": actual, "AnalogueGain": float(gain), "backend": "sim"})

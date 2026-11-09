@@ -78,7 +78,7 @@ class WorkerTest(unittest.TestCase):
         self.assertFalse(rec.pixels.flags.writeable)
         self.assertEqual(rec.requested_exposure_us, 300_000)
         self.assertLessEqual(abs(rec.exposure_us - 300_000), 60)
-        self.assertEqual(rec.gain, 2.0)
+        self.assertEqual(rec.gain, 2.0)   # 2,0 je kód registru přesně
         self.assertEqual(rec.bayer_pattern, "BGGR")  # (10,20) sudé
         expected = synth_image(MODE, Roi(10, 20, 64, 48), rec.exposure_us, 2.0, fid)
         np.testing.assert_array_equal(rec.pixels, expected)
@@ -136,7 +136,7 @@ class WorkerTest(unittest.TestCase):
             exp, gain, roi = 1000 + 100 * i, 1.0 + (i % 5), rois[i % 3]
             rec = self.expose(exp, gain, roi)
             self.assertEqual((rec.requested_exposure_us, rec.requested_gain, rec.roi), (exp, gain, roi))
-            np.testing.assert_array_equal(rec.pixels, synth_image(MODE, roi, rec.exposure_us, gain, rec.frame_id))
+            np.testing.assert_array_equal(rec.pixels, synth_image(MODE, roi, rec.exposure_us, rec.gain, rec.frame_id))
         self.assertEqual(self.w.snapshot().frames_completed, 30)
         self.assertEqual(shm_files(self.w), [])
 
@@ -257,7 +257,15 @@ class WorkerFaultTest(unittest.TestCase):
             for _ in range(5):
                 w.connect(wait=False)
                 w.disconnect()
-            threads = [threading.Thread(target=f) for f in (w.connect, w.disconnect, w.connect) * 3]
+            def quiet(f):
+                def run():
+                    try:
+                        f()
+                    except NotConnectedError:
+                        pass   # connect přerušený souběžným disconnect – očekávané
+                return run
+
+            threads = [threading.Thread(target=quiet(f)) for f in (w.connect, w.disconnect, w.connect) * 3]
             for t in threads:
                 t.start()
             for t in threads:

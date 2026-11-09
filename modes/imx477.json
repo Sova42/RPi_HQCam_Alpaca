@@ -597,5 +597,13 @@
    "status": "probed"
   }
  ],
- "default_mode": "4056x3040_12bit"
+ "default_mode": "4056x3040_12bit",
+ "gain_model": {
+  "type": "code_reciprocal",
+  "base": 1024,
+  "max_code": 978,
+  "formula": "code = int(base - base/gain), gain_actual = base/(base - code)",
+  "verified": "F3 2026-11-09: tools/f3_gain_sweep.py 1,0–22,25 po 0,05 (426 bodů) – shoda se vzorcem ve všech bodech",
+  "note": "první snímek po otevření kamery (před prvním configure) ořízne gain na 16,0 → backend dělá zahřívací snímek"
+ }
 }

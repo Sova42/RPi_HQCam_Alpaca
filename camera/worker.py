@@ -260,6 +260,8 @@ class CameraWorker:
                 if self._state == State.DISCONNECTED:
                     _cleanup_stale_shm(self.dir)
                     self._state = State.CONNECTING
+                    self._last = None          # nová relace: LastExposure* do 1. expozice chybou
+                    self._image_ready = False
                     self._error = None
                     self._closing = False
                     self._crashes = 0

@@ -64,6 +64,19 @@ class ModeInfo:
 
 
 @dataclass(frozen=True)
+class GainModel:
+    """Kvantizace analogového gainu registrem senzoru (IMX477: code = int(1024 − 1024/g))."""
+    base: int = 0              # 0 = bez kvantizace
+    max_code: int = 0
+
+    def quantize(self, gain: float) -> float:
+        if not self.base:
+            return float(gain)
+        code = min(int(self.base - self.base / gain), self.max_code)
+        return self.base / (self.base - max(code, 0))
+
+
+@dataclass(frozen=True)
 class SensorDescription:
     sensor: str
     pixel_size_um: tuple[float, float]
@@ -71,6 +84,7 @@ class SensorDescription:
     modes: tuple[ModeInfo, ...]
     default_mode_id: str
     source: str
+    gain_model: GainModel = GainModel()
 
     def mode(self, mode_id: str) -> ModeInfo:
         for m in self.modes:
@@ -81,7 +95,7 @@ class SensorDescription:
     def filtered(self, include_probed: bool) -> "SensorDescription":
         modes = tuple(m for m in self.modes if include_probed or m.verified)
         return SensorDescription(self.sensor, self.pixel_size_um, self.rotation, modes,
-                                 self.default_mode_id, self.source)
+                                 self.default_mode_id, self.source, self.gain_model)
 
 
 def load_sensor(path: str | Path | None = None) -> SensorDescription:
@@ -109,7 +123,9 @@ def load_sensor(path: str | Path | None = None) -> SensorDescription:
     props = data["camera_properties"]
     cell = props.get("UnitCellSize", [1550, 1550])
     default = data.get("default_mode", "4056x3040_12bit")
+    gm = data.get("gain_model") or {}
+    gain_model = GainModel(int(gm["base"]), int(gm["max_code"])) if gm.get("type") == "code_reciprocal" else GainModel()
     return SensorDescription(
         sensor=data["sensor"], pixel_size_um=(cell[0] / 1000.0, cell[1] / 1000.0),
         rotation=int(props.get("Rotation", 0)), modes=tuple(modes), default_mode_id=default,
-        source=str(path or DEFAULT_MODES_PATH))
+        source=str(path or DEFAULT_MODES_PATH), gain_model=gain_model)

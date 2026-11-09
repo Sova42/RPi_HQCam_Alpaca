@@ -221,11 +221,12 @@ class AlpacaTest(unittest.TestCase):
             arr = np.array(d["Value"])
             self.assertEqual(arr.shape, (7, 5))   # X-major: [x][y]
             rec = self.worker.snapshot().last_frame
-            self.assertEqual(rec.gain, 2.5)
+            self.assertEqual(rec.requested_gain, 2.5)
+            self.assertAlmostEqual(rec.gain, 1024 / 410, places=6)   # kvantizace IMX477
             self.assertFalse(rec.light)
             np.testing.assert_array_equal(arr.T, rec.pixels)
             np.testing.assert_array_equal(arr.T, synth_image(rec_mode(self.worker), Roi(11, 6, 7, 5),
-                                                             rec.exposure_us, 2.5, rec.frame_id))
+                                                             rec.exposure_us, rec.gain, rec.frame_id))
             # opakované čtení vrací totéž
             self.assertEqual(json.loads(self.get("imagearray").content)["Value"], d["Value"])
             self.assertAlmostEqual(self.value("lastexposureduration"), 0.2, delta=60e-6)

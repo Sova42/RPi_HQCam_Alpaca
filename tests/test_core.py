@@ -40,6 +40,22 @@ class ModesTest(unittest.TestCase):
         self.assertEqual(bayer_for_roi("BGGR", 10, 7), "GRBG")
 
 
+class GainModelTest(unittest.TestCase):
+    def test_imx477_quantization(self):
+        q = SENSOR.gain_model.quantize
+        # body naměřené v F3 (tools/f3_gain_sweep.py)
+        for req, actual in ((1.0, 1.0), (2.0, 2.0), (8.0, 8.0), (16.0, 16.0), (5.75, 5.7207), (10.0, 9.9417),
+                            (20.0, 19.6923), (22.26, 21.7872), (22.2608699798584, 22.2609)):
+            self.assertAlmostEqual(q(req), actual, places=4, msg=req)
+        self.assertLessEqual(q(30.0), 22.261)   # max kód 978
+
+    def test_fresh_uses_quantized_gain(self):
+        req = ExposureRequest(1, FULL.id, 2_000_000, 22.26, Roi(0, 0, 8, 8))
+        self.assertFalse(is_fresh(req, 2_000_000, 21.7872))                 # bez modelu (ConformU nález)
+        self.assertTrue(is_fresh(req, 2_000_000, 21.7872, SENSOR.gain_model.quantize(22.26)))
+        self.assertFalse(is_fresh(req, 2_000_000, 16.0, SENSOR.gain_model.quantize(22.26)))  # oříznutí na 16
+
+
 class LimitsTest(unittest.TestCase):
     def test_layers_reject_never_clamp(self):
         L = LimitLayers.for_mode(FULL)

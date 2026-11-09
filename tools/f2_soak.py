@@ -119,7 +119,8 @@ def main():
                     bad.append("frame_id")
                 if (rec.requested_exposure_us, rec.requested_gain, rec.roi) != (exp, gain, roi):
                     bad.append("request")
-                if not is_fresh(ExposureRequest(fid, mode.id, exp, gain, roi), rec.exposure_us, rec.gain):
+                if not is_fresh(ExposureRequest(fid, mode.id, exp, gain, roi), rec.exposure_us, rec.gain,
+                                info.sensor.gain_model.quantize(gain)):
                     bad.append("metadata")
                 if rec.pixels.shape != (roi.height, roi.width):
                     bad.append("shape")

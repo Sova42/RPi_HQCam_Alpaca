@@ -63,10 +63,15 @@ class Picamera2Backend(CameraBackend):
                     "libcamera": getattr(libcamera, "__version__", None) or _dpkg_version("libcamera0.*"),
                     "model": model}
         return CameraInfo(backend=self.name, sensor=self.sensor, transform="identity",
-                          versions=versions, has_temperature=True, temperature_c=self._probe_temperature())
+                          versions=versions, has_temperature=True, temperature_c=self._warmup())
 
-    def _probe_temperature(self) -> float | None:
-        """Krátká expozice (1 ms) jen kvůli SensorTemperature – ASCOM CCDTemperature před 1. snímkem."""
+    def _warmup(self) -> float | None:
+        """Zahřívací snímek 1 ms po otevření kamery – povinný.
+
+        F3: úplně první snímek po otevření (před prvním ``configure``) má gain oříznutý
+        na 16,0 (výchozí limity libcamera); po prvním configure platí plný rozsah do 22,26.
+        Zároveň dává SensorTemperature pro ASCOM CCDTemperature před první expozicí.
+        """
         mode = self.sensor.mode(self.sensor.default_mode_id) if any(
             m.id == self.sensor.default_mode_id for m in self.sensor.modes) else self.sensor.modes[0]
         req = ExposureRequest(0, mode.id, max(1000, int(mode.backend_limits.exposure_us.lo)), 1.0,
@@ -122,12 +127,15 @@ class Picamera2Backend(CameraBackend):
         phase("exposing", wall_ns=time.time_ns())
         self.cam.start()
         stale = 0
+        last_md = {}
         try:
             for _ in range(self.max_frames):
                 request = self.cam.capture_request()
                 try:
                     md = request.get_metadata()
-                    if not is_fresh(req, md.get("ExposureTime", -1), md.get("AnalogueGain", -1)):
+                    if not is_fresh(req, md.get("ExposureTime", -1), md.get("AnalogueGain", -1),
+                                    self.sensor.gain_model.quantize(req.gain)):
+                        last_md = md
                         stale += 1
                         continue
                     t_arr = time.monotonic()
@@ -141,8 +149,10 @@ class Picamera2Backend(CameraBackend):
                 finally:
                     request.release()
             else:
-                raise StaleFrameError(f"{self.max_frames} snímků neodpovídalo požadavku "
-                                      f"{req.exposure_us} µs / gain {req.gain}")
+                raise StaleFrameError(
+                    f"{self.max_frames} snímků neodpovídalo požadavku {req.exposure_us} µs / gain {req.gain} "
+                    f"(očekáván {self.sensor.gain_model.quantize(req.gain):.4f}); poslední: "
+                    f"{last_md.get('ExposureTime')} µs / gain {last_md.get('AnalogueGain')}")
         finally:
             self.cam.stop()
         t_stop = time.monotonic()

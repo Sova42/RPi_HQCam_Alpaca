@@ -90,9 +90,15 @@ def fresh_tolerance_us(exposure_us: int) -> float:
     return max(60.0, 0.01 * exposure_us)
 
 
-def is_fresh(req: ExposureRequest, exposure_us: float, gain: float) -> bool:
+def is_fresh(req: ExposureRequest, exposure_us: float, gain: float, expected_gain: float | None = None) -> bool:
+    """Odpovídá snímek požadavku? ``expected_gain`` = kvantovaný gain (GainModel), jinak požadovaný.
+
+    Gain se kvantuje registrem senzoru (IMX477 až −1,5 % pod 16×, víc nad 16×), proto se
+    porovnává s předpovězenou kvantovanou hodnotou a tolerance je malá (0,1 %).
+    """
+    g = req.gain if expected_gain is None else expected_gain
     return (abs(exposure_us - req.exposure_us) <= fresh_tolerance_us(req.exposure_us)
-            and abs(gain - req.gain) <= max(0.01, 0.005 * req.gain))
+            and abs(gain - g) <= max(1e-3, 1e-3 * g))
 
 
 @dataclass(frozen=True)
