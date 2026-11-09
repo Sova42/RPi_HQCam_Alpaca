@@ -1,4 +1,4 @@
-# Pokračování práce – stav k 9. 11. 2026
+# Pokračování práce – stav k 9. 11. 2026 (F5, F6 rozpracovány – čekají na HW / sudo)
 
 ## Prostředí
 
@@ -60,13 +60,29 @@ Podrobně: `docs/F4_protokol.md`, data `docs/f4/`.
 - `tools/f4_transfer.py` (referenční klient, PC): plný snímek ImageBytes 0,76 s (32 MB/s přes USB gadget), JSON 6,3 s; **shoda bit po bitu** (plný i nesouměrný výřez).
 - Skript ConformU: `$CLAUDE_JOB_DIR/tmp/cu/run_cu.sh <alpacaprotocol|conformance> <jméno> [sim|rpi]` (dočasný; ConformU potřebuje existující `HOME`).
 
+### F5 – RPi 4 přes USB gadget hotovo; WiFi čeká na `sudo` uživatele
+Podrobně: `docs/F5_protokol.md`, data `docs/f5/`.
+- `server/timesync.py`: stav NTP (timedatectl/chrony) + **korekce hodin z klienta** (`/setup` tlačítko, `tools/f5_time.py --set`, `PUT /api/rpihq/time`) pro `LastExposureStartTime` a `DeviceState.TimeStamp` jen bez NTP; systémové hodiny se nemění.
+- `server/diagnostics.py` + `GET /api/rpihq/diagnostics` (throttled, teploty, paměť, rozhraní, čas); `/setup` ukazuje adresy, čas, napájení.
+- Měření: hodiny PC − RPi −6 ms ± 1 ms; start expozice 91 ms po StartExposure; discovery přes `usb0` OK; **60 min přes USB-C gadget: 1671 snímků, `throttled=0x0`**, 32 MB/s.
+- `system/install-f5.sh` (spustí uživatel přes `sudo`): hotspot `rpihq-hotspot` (SSID `RPiHQ-<host>`, 10.43.0.1), power-save off, nouzový hotspot (timer), timesyncd drop-in.
+- Změny NetworkManageru vyžadují autorizaci (skupina netdev nestačí) → nelze bez hesla.
+
+### F6 – profily a měření hotové; chybí deska Zero
+Podrobně: `docs/F6_protokol.md`, data `docs/f6/`.
+- `profiles/pi4|zero2|zero.toml`, automatická detekce desky, `--profile`, konfigurace přepisuje profil; worker `release_previous_on_start`.
+- `tools/f6_memory.py`: `zero2` ~95 MB RAM + 17 MB CMA (pi4 ~114–151 + 48); oprava: packed rozbalování po blocích (špička 145 → 88 MB, 0,31 → 0,22 s).
+- Profil `zero2` na RPi 4: ConformU 0 chyb, JSON = ImageBytes.
+- Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes tests.test_timesync tests.test_config` (67).
+
 ## Další postup
 
-### F3 a dál
-9. Uživatel: ověřit NINA **i SharpCap** na Windows PC (plný snímek přes ImageBytes, Gains, expozice) → uzavře F4 a milník M2.
-10. ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).
-11. F5: síť (WiFi klient/hotspot, USB gadget, discovery na `usb0`), synchronizace času (chrony z PC) – nutná pro `LastExposureStartTime`.
-12. F6: profil Zero W (512 MB) – packed RAW, méně bufferů, měření paměti; rozhodne, zda plný RAW na Zero W projde.
+### Další kroky
+9. Uživatel: NINA **i SharpCap** na Windows PC (ImageBytes, Gains, expozice) → uzavře F4 / milník M2.
+10. Uživatel: `sudo system/install-f5.sh` na RPi; pak WiFi klient + hotspot: ConformU, NINA, `tools/f4_transfer.py`, `tools/f5_load.py --minutes 10`.
+11. Deska Zero 2 W (+ CSI 22→15): instalace, `tools/f6_memory.py --profile zero2`, ConformU přes WiFi/USB, 8 h `tools/f5_load.py --minutes 480`.
+12. F7 (lze bez dalšího HW): `ReadoutModes` pro další režimy (2028×1520 – ověřit geometrii a Bayer), `Action`/`SupportedActions` `rpi.*`, webové nastavení s heslem (síť, profil, limity, čas).
+13. F8: systemd služba, logování, instalační skript, read-only FS, dokumentace.
 
 ### Otevřené body
 - Ověřit geometrii ostatních režimů (2028×1520 binning atd.) – F7.

@@ -1,0 +1,40 @@
+{
+ "profile": "pi4",
+ "options": {
+  "packed": false,
+  "buffer_count": 2,
+  "preview_size": [
+   640,
+   480
+  ]
+ },
+ "json_block_bytes": 1048576,
+ "release_previous_on_start": false,
+ "board": "Raspberry Pi 4 Model B Rev 1.5",
+ "connect_s": 1.23,
+ "timings_s": {
+  "cycle_median": 0.314,
+  "imagebytes_serialize_median": 0.232,
+  "json_serialize_median": 0.735
+ },
+ "decode_s_last": 0.0576,
+ "mem_kb": {
+  "MemTotal": 3886712,
+  "CmaTotal": 524288,
+  "avail_before": 3651376,
+  "avail_after_connect": 3573516,
+  "avail_min_running": 3496480,
+  "cma_free_before": 511552,
+  "cma_free_min_running": 462748
+ },
+ "rss_kb": {
+  "server_hwm": 60468,
+  "server_end": 56844,
+  "camera_hwm": 83632,
+  "camera_max_sampled": 84168
+ },
+ "estimate_mb": {
+  "ram_used_total": 151.3,
+  "cma_used": 47.7
+ }
+}
