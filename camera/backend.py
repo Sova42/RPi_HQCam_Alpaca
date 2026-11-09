@@ -50,6 +50,7 @@ class CameraInfo:
     transform: str            # orientace ("identity")
     versions: dict
     has_temperature: bool
+    temperature_c: float | None = None   # teplota senzoru při otevření (před první expozicí)
 
 
 Alloc = Callable[[tuple[int, int]], np.ndarray]

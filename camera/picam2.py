@@ -21,7 +21,7 @@ os.environ.setdefault("LIBCAMERA_LOG_LEVELS", "*:WARN")
 from .backend import (BackendError, CameraBackend, CameraInfo, CaptureMeta, ExposureRequest,  # noqa: E402
                       StaleFrameError, is_fresh)
 from .modes import load_sensor  # noqa: E402
-from .raw import decode_into  # noqa: E402
+from .raw import Roi, decode_into  # noqa: E402
 
 _SIMPLE = (int, float, str, bool)
 
@@ -63,7 +63,25 @@ class Picamera2Backend(CameraBackend):
                     "libcamera": getattr(libcamera, "__version__", None) or _dpkg_version("libcamera0.*"),
                     "model": model}
         return CameraInfo(backend=self.name, sensor=self.sensor, transform="identity",
-                          versions=versions, has_temperature=True)
+                          versions=versions, has_temperature=True, temperature_c=self._probe_temperature())
+
+    def _probe_temperature(self) -> float | None:
+        """Krátká expozice (1 ms) jen kvůli SensorTemperature – ASCOM CCDTemperature před 1. snímkem."""
+        mode = self.sensor.mode(self.sensor.default_mode_id) if any(
+            m.id == self.sensor.default_mode_id for m in self.sensor.modes) else self.sensor.modes[0]
+        req = ExposureRequest(0, mode.id, max(1000, int(mode.backend_limits.exposure_us.lo)), 1.0,
+                              Roi.full(mode.width, mode.height))
+        try:
+            self.cam.configure(self._config(mode, req))
+            self.cam.start()
+            try:
+                md = self.cam.capture_metadata()
+            finally:
+                self.cam.stop()
+            t = md.get("SensorTemperature")
+            return None if t is None else float(t)
+        except Exception:
+            return None
 
     def close(self) -> None:
         cam, self.cam = self.cam, None

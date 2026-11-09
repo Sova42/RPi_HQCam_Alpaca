@@ -1,0 +1,507 @@
+"""ASCOM Camera V4 nad ``CameraWorker`` – logika členů nezávislá na HTTP.
+
+Každý člen rozhraní = metoda ``get_<člen>(params)`` / ``put_<člen>(params)``
+(jméno malými písmeny jako v URL). Vrací hodnotu ``Value`` nebo ``None``;
+chyby zařízení jako ``AlpacaError``. ``imagearray`` vrací ``ImagePayload``,
+který HTTP vrstva serializuje po blocích.
+
+Konzervativní příznaky (Plan.md): CanStopExposure=False, CanAbortExposure=True
+(ověřeno F1/F2), offset ani chlazení nepodporovány, binning jen 1×1 se SW ROI.
+
+Gain (provizorně, otevřená otázka Plan.md): číselný režim ``Gain = AnalogueGain × 100``
+(100 = 1,0×, 2226 = 22,26×), ``Gains`` → NotImplemented.
+"""
+from __future__ import annotations
+
+import math
+import threading
+from dataclasses import dataclass
+from datetime import datetime, timezone
+
+from camera.frame import FrameRecord
+from camera.limits import LimitError
+from camera.raw import Roi
+from camera.worker import BUSY, CameraWorker, InvalidOperationError, NotConnectedError, State
+
+from .common import (ActionNotImplemented, AlpacaError, DriverError, InvalidOperation, InvalidValue,
+                     NotConnected, NotImplementedAlpaca, Params)
+
+INTERFACE_VERSION = 4
+GAIN_SCALE = 100            # Gain (Int16) = AnalogueGain × GAIN_SCALE
+SENSOR_TYPE_RGGB = 2
+
+# ASCOM CameraStates
+CAM_IDLE, CAM_WAITING, CAM_EXPOSING, CAM_READING, CAM_DOWNLOAD, CAM_ERROR = range(6)
+_STATE_MAP = {State.IDLE: CAM_IDLE, State.PREPARING: CAM_WAITING, State.EXPOSING: CAM_EXPOSING,
+              State.READING: CAM_READING, State.ERROR: CAM_ERROR}
+
+# členy, které fungují i bez připojení
+_STATIC = {"description", "driverinfo", "driverversion", "interfaceversion", "name", "supportedactions",
+           "connected", "connecting", "connect", "disconnect"}
+
+
+@dataclass(frozen=True)
+class ImagePayload:
+    frame: FrameRecord
+
+
+def fits_time(dt: datetime) -> str:
+    """FITS / ASCOM formát UTC: yyyy-mm-ddThh:mm:ss.fff (bez zóny)."""
+    return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
+
+
+class AscomCamera:
+    def __init__(self, worker: CameraWorker, *, name: str = "RPi HQ Camera", description: str | None = None,
+                 driver_version: str = "0.3.0", unique_id: str = ""):
+        self.worker = worker
+        self.name = name
+        self.description = description or "Raspberry Pi HQ Camera (IMX477), RAW Bayer 12 bit, Alpaca Camera V4"
+        self.driver_version = driver_version
+        self.unique_id = unique_id
+        self._lock = threading.RLock()
+        self._mode_index = 0
+        self._start_x = 0
+        self._start_y = 0
+        self._num_x: int | None = None   # None = celý režim (doplní se po připojení)
+        self._num_y: int | None = None
+        self._gain = GAIN_SCALE
+        self._disconnecting = False
+        self._last_duration_s: float | None = None
+
+    # -------------------------------------------------- pomocné
+
+    def dispatch(self, method: str, member: str, params: Params):
+        fn = getattr(self, f"{method.lower()}_{member}", None)
+        if fn is None:
+            return None, False
+        if member not in _STATIC and not self.worker.snapshot().connected:
+            raise NotConnected()
+        try:
+            return fn(params), True
+        except NotConnectedError as e:
+            raise NotConnected(str(e)) from None
+        except InvalidOperationError as e:
+            raise InvalidOperation(str(e)) from None
+        except LimitError as e:
+            raise InvalidValue(str(e)) from None
+
+    def members(self) -> set[str]:
+        return {n.split("_", 1)[1] for n in dir(self) if n.startswith(("get_", "put_"))}
+
+    def _snap(self):
+        return self.worker.snapshot()
+
+    def _modes(self):
+        info = self._snap().info
+        if info is None:
+            raise NotConnected()
+        return info.sensor.modes
+
+    def _mode(self):
+        return self._modes()[self._mode_index]
+
+    def _limits(self):
+        return self.worker.limits(self._mode().id).effective
+
+    # -------------------------------------------------- společné členy zařízení
+
+    def get_description(self, p):
+        return self.description
+
+    def get_driverinfo(self, p):
+        return "rpihq-alpaca – ASCOM Alpaca server pro RPi HQ kameru (Picamera2/libcamera)"
+
+    def get_driverversion(self, p):
+        return self.driver_version
+
+    def get_interfaceversion(self, p):
+        return INTERFACE_VERSION
+
+    def get_name(self, p):
+        return self.name
+
+    def get_supportedactions(self, p):
+        return []
+
+    def put_action(self, p):
+        raise ActionNotImplemented(p.str("Action"))
+
+    def put_commandblind(self, p):
+        raise NotImplementedAlpaca("CommandBlind")
+
+    def put_commandbool(self, p):
+        raise NotImplementedAlpaca("CommandBool")
+
+    def put_commandstring(self, p):
+        raise NotImplementedAlpaca("CommandString")
+
+    def get_connected(self, p):
+        return self._snap().connected
+
+    def put_connected(self, p):
+        if p.bool("Connected"):
+            self._connect_sync()
+        else:
+            self._disconnect_sync()
+
+    def get_connecting(self, p):
+        return self._snap().state == State.CONNECTING or self._disconnecting
+
+    def put_connect(self, p):
+        if self._snap().connected:
+            return
+        try:
+            self.worker.connect(wait=False)
+        except NotConnectedError as e:
+            raise DriverError(str(e)) from None
+
+    def put_disconnect(self, p):
+        if self._snap().state == State.DISCONNECTED:
+            return
+        with self._lock:
+            if self._disconnecting:
+                return
+            self._disconnecting = True
+
+        def run():
+            try:
+                self.worker.disconnect()
+            finally:
+                self._disconnecting = False
+
+        threading.Thread(target=run, name="ascom-disconnect", daemon=True).start()
+
+    def _connect_sync(self):
+        try:
+            self.worker.connect(wait=True, timeout=120)
+        except (NotConnectedError, TimeoutError) as e:
+            raise DriverError(f"připojení selhalo: {e}") from None
+        with self._lock:
+            if self._mode_index >= len(self._modes()):
+                self._mode_index = 0
+
+    def _disconnect_sync(self):
+        self._disconnecting = True
+        try:
+            self.worker.disconnect()
+        finally:
+            self._disconnecting = False
+
+    def get_devicestate(self, p):
+        s = self._snap()
+        items = [("CameraState", self._camera_state(s)), ("ImageReady", s.image_ready)]
+        t = s.temperature_c
+        if t is not None:
+            items.append(("CCDTemperature", t))
+        pc = self._percent(s)
+        if pc is not None:
+            items.append(("PercentCompleted", pc))
+        items.append(("TimeStamp", datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]))
+        return [{"Name": n, "Value": v} for n, v in items]
+
+    # -------------------------------------------------- geometrie a senzor
+
+    def get_bayeroffsetx(self, p):
+        return self._bayer()[0]
+
+    def get_bayeroffsety(self, p):
+        return self._bayer()[1]
+
+    def _bayer(self):
+        from camera.modes import ascom_bayer_offsets
+        return ascom_bayer_offsets(self._mode().bayer_pattern)
+
+    def get_sensortype(self, p):
+        return SENSOR_TYPE_RGGB
+
+    def get_sensorname(self, p):
+        return self._snap().info.sensor.sensor.upper()
+
+    def get_cameraxsize(self, p):
+        return self._mode().width
+
+    def get_cameraysize(self, p):
+        return self._mode().height
+
+    def get_pixelsizex(self, p):
+        return self._snap().info.sensor.pixel_size_um[0]
+
+    def get_pixelsizey(self, p):
+        return self._snap().info.sensor.pixel_size_um[1]
+
+    def get_maxadu(self, p):
+        return self._mode().max_adu
+
+    def get_binx(self, p):
+        return 1
+
+    def get_biny(self, p):
+        return 1
+
+    def put_binx(self, p):
+        self._set_bin(p.int("BinX"))
+
+    def put_biny(self, p):
+        self._set_bin(p.int("BinY"))
+
+    def _set_bin(self, v):
+        if v != 1:
+            raise InvalidValue(f"binning {v} není podporován (jen 1)")
+
+    def get_maxbinx(self, p):
+        return 1
+
+    def get_maxbiny(self, p):
+        return 1
+
+    def get_canasymmetricbin(self, p):
+        return False
+
+    def get_startx(self, p):
+        return self._start_x
+
+    def get_starty(self, p):
+        return self._start_y
+
+    def put_startx(self, p):
+        self._start_x = p.int("StartX")
+
+    def put_starty(self, p):
+        self._start_y = p.int("StartY")
+
+    def get_numx(self, p):
+        return self._mode().width if self._num_x is None else self._num_x
+
+    def get_numy(self, p):
+        return self._mode().height if self._num_y is None else self._num_y
+
+    def put_numx(self, p):
+        self._num_x = p.int("NumX")
+
+    def put_numy(self, p):
+        self._num_y = p.int("NumY")
+
+    def get_readoutmode(self, p):
+        return self._mode_index
+
+    def put_readoutmode(self, p):
+        i = p.int("ReadoutMode")
+        modes = self._modes()
+        if not 0 <= i < len(modes):
+            raise InvalidValue(f"ReadoutMode {i} mimo 0–{len(modes) - 1}")
+        if self._snap().state in BUSY:
+            raise InvalidOperation("nelze měnit režim během expozice")
+        with self._lock:
+            if i != self._mode_index:
+                self._mode_index = i
+                self._start_x = self._start_y = 0
+                self._num_x = self._num_y = None
+
+    def get_readoutmodes(self, p):
+        return [f"{m.width}x{m.height} RAW{m.bit_depth}" for m in self._modes()]
+
+    def get_canfastreadout(self, p):
+        return False
+
+    def get_fastreadout(self, p):
+        raise NotImplementedAlpaca("FastReadout")
+
+    def put_fastreadout(self, p):
+        raise NotImplementedAlpaca("FastReadout")
+
+    # -------------------------------------------------- expozice
+
+    def get_exposuremin(self, p):
+        return self._limits().exposure_us.lo / 1e6
+
+    def get_exposuremax(self, p):
+        return self._limits().exposure_us.hi / 1e6
+
+    def get_exposureresolution(self, p):
+        return 1e-6
+
+    def get_canabortexposure(self, p):
+        return True
+
+    def get_canstopexposure(self, p):
+        return False
+
+    def get_canpulseguide(self, p):
+        return False
+
+    def get_ispulseguiding(self, p):
+        raise NotImplementedAlpaca("IsPulseGuiding")
+
+    def put_pulseguide(self, p):
+        raise NotImplementedAlpaca("PulseGuide")
+
+    def get_hasshutter(self, p):
+        return False
+
+    def put_startexposure(self, p):
+        duration = p.float("Duration")
+        light = p.bool("Light")
+        mode = self._mode()
+        lim = self._limits()
+        if duration < 0:
+            raise InvalidValue(f"Duration {duration} je záporná")
+        exposure_us = int(round(duration * 1e6))
+        if not lim.exposure_us.contains(exposure_us):
+            raise InvalidValue(f"Duration {duration} s mimo {lim.exposure_us.lo / 1e6}–{lim.exposure_us.hi / 1e6} s")
+        nx = mode.width if self._num_x is None else self._num_x
+        ny = mode.height if self._num_y is None else self._num_y
+        sx, sy = self._start_x, self._start_y
+        if nx < 1 or ny < 1 or sx < 0 or sy < 0 or sx + nx > mode.width or sy + ny > mode.height:
+            raise InvalidValue(f"subframe StartX={sx} StartY={sy} NumX={nx} NumY={ny} "
+                               f"přesahuje {mode.width}×{mode.height}")
+        if self._snap().state in BUSY:
+            raise InvalidOperation("expozice už probíhá")
+        self.worker.start_exposure(exposure_us, self._gain / GAIN_SCALE, mode_id=mode.id,
+                                   roi=Roi(sx, sy, nx, ny), light=light)
+        self._last_duration_s = duration
+
+    def put_abortexposure(self, p):
+        self.worker.abort_exposure()
+
+    def put_stopexposure(self, p):
+        raise NotImplementedAlpaca("StopExposure")
+
+    def _camera_state(self, s):
+        return _STATE_MAP.get(s.state, CAM_ERROR)
+
+    def get_camerastate(self, p):
+        return self._camera_state(self._snap())
+
+    def _percent(self, s):
+        if s.state in BUSY:
+            return s.percent_completed
+        if s.state == State.IDLE:
+            return 100 if s.image_ready else 0
+        return None
+
+    def get_percentcompleted(self, p):
+        s = self._snap()
+        pc = self._percent(s)
+        if pc is None:
+            raise InvalidOperation(f"PercentCompleted není k dispozici (stav {s.state.value})")
+        return pc
+
+    def get_imageready(self, p):
+        s = self._snap()
+        if s.state == State.ERROR:
+            raise DriverError(f"expozice selhala: {s.error}")
+        return s.image_ready
+
+    def _frame(self) -> FrameRecord:
+        s = self._snap()
+        if not s.image_ready or s.last_frame is None:
+            raise InvalidOperation("žádný snímek není připraven")
+        return s.last_frame
+
+    def get_imagearray(self, p):
+        return ImagePayload(self._frame())
+
+    def get_imagearrayvariant(self, p):
+        return ImagePayload(self._frame())
+
+    def _last(self) -> FrameRecord:
+        f = self._snap().last_frame
+        if f is None:
+            raise InvalidOperation("zatím nebyla pořízena žádná expozice")
+        return f
+
+    def get_lastexposureduration(self, p):
+        return self._last().exposure_us / 1e6
+
+    def get_lastexposurestarttime(self, p):
+        return fits_time(self._last().start_utc)
+
+    def get_subexposureduration(self, p):
+        raise NotImplementedAlpaca("SubExposureDuration")
+
+    def put_subexposureduration(self, p):
+        raise NotImplementedAlpaca("SubExposureDuration")
+
+    # -------------------------------------------------- gain / offset
+
+    def _gain_range(self):
+        g = self._limits().gain
+        return math.ceil(round(g.lo * GAIN_SCALE, 6)), math.floor(round(g.hi * GAIN_SCALE, 6))
+
+    def get_gain(self, p):
+        return self._gain
+
+    def put_gain(self, p):
+        v = p.int("Gain")
+        lo, hi = self._gain_range()
+        if not lo <= v <= hi:
+            raise InvalidValue(f"Gain {v} mimo {lo}–{hi}")
+        self._gain = v
+
+    def get_gainmin(self, p):
+        return self._gain_range()[0]
+
+    def get_gainmax(self, p):
+        return self._gain_range()[1]
+
+    def get_gains(self, p):
+        raise NotImplementedAlpaca("Gains (gain je v číselném režimu GainMin–GainMax)")
+
+    def get_offset(self, p):
+        raise NotImplementedAlpaca("Offset")
+
+    def put_offset(self, p):
+        raise NotImplementedAlpaca("Offset")
+
+    def get_offsetmin(self, p):
+        raise NotImplementedAlpaca("OffsetMin")
+
+    def get_offsetmax(self, p):
+        raise NotImplementedAlpaca("OffsetMax")
+
+    def get_offsets(self, p):
+        raise NotImplementedAlpaca("Offsets")
+
+    # -------------------------------------------------- teplota a chlazení
+
+    def get_ccdtemperature(self, p):
+        s = self._snap()
+        if not s.info.has_temperature:
+            raise NotImplementedAlpaca("CCDTemperature")
+        t = s.temperature_c
+        if t is None:
+            raise InvalidOperation("teplota senzoru zatím není známa")
+        return t
+
+    def get_cansetccdtemperature(self, p):
+        return False
+
+    def get_setccdtemperature(self, p):
+        raise NotImplementedAlpaca("SetCCDTemperature")
+
+    def put_setccdtemperature(self, p):
+        raise NotImplementedAlpaca("SetCCDTemperature")
+
+    def get_cangetcoolerpower(self, p):
+        return False
+
+    def get_cooleron(self, p):
+        raise NotImplementedAlpaca("CoolerOn")
+
+    def put_cooleron(self, p):
+        raise NotImplementedAlpaca("CoolerOn")
+
+    def get_coolerpower(self, p):
+        raise NotImplementedAlpaca("CoolerPower")
+
+    def get_heatsinktemperature(self, p):
+        raise NotImplementedAlpaca("HeatSinkTemperature")
+
+    def get_electronsperadu(self, p):
+        raise NotImplementedAlpaca("ElectronsPerADU (neměřeno)")
+
+    def get_fullwellcapacity(self, p):
+        raise NotImplementedAlpaca("FullWellCapacity (neměřeno)")
+
+
+__all__ = ["AscomCamera", "ImagePayload", "fits_time", "GAIN_SCALE", "AlpacaError"]

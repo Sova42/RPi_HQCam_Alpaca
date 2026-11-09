@@ -1,0 +1,16 @@
+# rpihq-alpaca – příklad konfigurace (~/.config/rpihq-alpaca/config.toml, v F8 /etc/rpihq-alpaca/)
+[server]
+port = 11111            # Alpaca HTTP
+discovery = true        # UDP 32227
+name = "RPi HQ Camera"
+location = ""
+
+[camera]
+backend = "picam2"      # picam2 | sim
+allow_unverified = false
+# options = { packed = false, buffer_count = 2 }
+
+# uživatelské zúžení limitů (nesmí přesáhnout ověřené)
+# [camera.limits."4056x3040_12bit"]
+# exposure_us = [110, 300000000]
+# gain = [1.0, 16.0]

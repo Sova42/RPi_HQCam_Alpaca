@@ -112,7 +112,8 @@ class SimBackend(CameraBackend):
             raise BackendError("simulovaná chyba otevření")
         self.is_open = True
         return CameraInfo(backend=self.name, sensor=self.sensor, transform="identity",
-                          versions={"sim": "1"}, has_temperature=self.temperature_c is not None)
+                          versions={"sim": "1"}, has_temperature=self.temperature_c is not None,
+                          temperature_c=self.temperature_c)
 
     def close(self) -> None:
         self.is_open = False

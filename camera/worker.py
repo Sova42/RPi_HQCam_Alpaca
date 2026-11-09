@@ -80,6 +80,13 @@ class Snapshot:
     restarts: int
 
     @property
+    def temperature_c(self) -> float | None:
+        """Teplota senzoru z posledního snímku, jinak z otevření kamery."""
+        if self.last_frame is not None and self.last_frame.sensor_temperature_c is not None:
+            return self.last_frame.sensor_temperature_c
+        return self.info.temperature_c if self.info is not None else None
+
+    @property
     def connected(self) -> bool:
         return self.state not in (State.DISCONNECTED, State.CONNECTING)
 
