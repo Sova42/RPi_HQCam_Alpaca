@@ -1,0 +1,44 @@
+{
+ "args": {
+  "host": "Pi4-HQCam.local",
+  "port": 11111,
+  "minutes": 60.0,
+  "exp": 1.0,
+  "log": "docs/f5/f5_load_usb.jsonl"
+ },
+ "frames": 1671,
+ "errors": [],
+ "throttle_flags_seen": [],
+ "imagebytes_mb_s": 32.1,
+ "cpu_temperature_c": {
+  "first": 29.693,
+  "last": 33.102,
+  "min": 29.693,
+  "max": 35.05
+ },
+ "sensor_temperature_c": {
+  "first": 21.0,
+  "last": 24.0,
+  "min": 21.0,
+  "max": 24.0
+ },
+ "rss_server_kb": {
+  "first": 71668,
+  "last": 71912,
+  "min": 71668,
+  "max": 71912
+ },
+ "rss_camera_kb": {
+  "first": 71700,
+  "last": 71752,
+  "min": 71700,
+  "max": 71752
+ },
+ "cma_free_kb": {
+  "first": 462748,
+  "last": 462748,
+  "min": 462748,
+  "max": 462748
+ },
+ "ok": true
+}
