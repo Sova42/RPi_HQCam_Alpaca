@@ -48,19 +48,28 @@ Podrobně: `docs/F3_protokol.md`, protokoly ConformU a data `docs/f3/`.
 - **ConformU 4.5.3** (linux-arm64) v `/home/zdenek/_Claude/Alpaca_RPiHQCam/conformu-4.5.3/` (mimo git): `HOME=<tmp> ./conformu conformance http://<host>:<port>/api/v1/camera/0 -n log -r json` (a `alpacaprotocol`). Server se zastavuje přes `out/server.pid` – **nepoužívat `pkill -f`** (zabije i vlastní shell).
 - Výsledek: simulátor i kamera RPi 4 (USB gadget) – protokol i conformance 0 chyb, 0 problémů.
 - Nálezy opraveny: `Connection: close`, souběh Connect/Disconnect, nová relace bez starého snímku, **kvantizace gainu IMX477** (`GainModel` v `modes/imx477.json`, `tools/f3_gain_sweep.py`), zahřívací snímek (první snímek po otevření má gain oříznutý na 16×).
-- Gain **provizorně** `AnalogueGain × 100` (100–2226) – čeká na rozhodnutí; skutečný (kvantovaný) gain je ve `FrameRecord.gain`.
+- Gain: od F4 seznam `Gains` (viz F4).
 - Výkon: plný snímek JSON 49 MB za 1,6 s (Python klient), v ConformU 6,4 s.
+
+### F4 – implementace hotová (čeká NINA / SharpCap)
+Podrobně: `docs/F4_protokol.md`, data `docs/f4/`.
+- `server/imagebytes.py`: hlavička V1 (Int32 logicky / UInt16 přenosově, X-major), streamování po sloupcích; `Accept: application/imagebytes` pro ImageArray/ImageArrayVariant. **Chyby vždy JSON** (binární chybu klient ASCOM v ConformU nepřečte).
+- **Gain = seznam `Gains`** (rozhodnutí 9. 11.): 20 skutečných kroků registru 1.00x–22.26x (`gain_steps` v `modes/imx477.json`), `Gain` = index, GainMin/Max NotImplemented.
+- Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes` (57, PC i RPi).
+- ConformU (simulátor i kamera): 0 chyb, 0 problémů; ImageArray v ConformU 0,9 s (JSON 6,4 s).
+- `tools/f4_transfer.py` (referenční klient, PC): plný snímek ImageBytes 0,76 s (32 MB/s přes USB gadget), JSON 6,3 s; **shoda bit po bitu** (plný i nesouměrný výřez).
+- Skript ConformU: `$CLAUDE_JOB_DIR/tmp/cu/run_cu.sh <alpacaprotocol|conformance> <jméno> [sim|rpi]` (dočasný; ConformU potřebuje existující `HOME`).
 
 ## Další postup
 
 ### F3 a dál
-9. F4 (další krok): ImageBytes (hlavička V1, UInt16 přenosově, X-major), streamovaná serializace, test shody JSON vs. ImageBytes, ConformU znovu; rozhodnout gain.
-10. Ověřit stahování v NINA **i SharpCap** (Windows PC) – po F4; ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).
+9. Uživatel: ověřit NINA **i SharpCap** na Windows PC (plný snímek přes ImageBytes, Gains, expozice) → uzavře F4 a milník M2.
+10. ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).
 11. F5: síť (WiFi klient/hotspot, USB gadget, discovery na `usb0`), synchronizace času (chrony z PC) – nutná pro `LastExposureStartTime`.
 12. F6: profil Zero W (512 MB) – packed RAW, méně bufferů, měření paměti; rozhodne, zda plný RAW na Zero W projde.
 
 ### Otevřené body
 - Ověřit geometrii ostatních režimů (2028×1520 binning atd.) – F7.
-- Otázky z Plan.md: povinní klienti (SharpCap + NINA potvrzeni), gain jako číselná stupnice vs. `Gains`, hotspot jako výchozí WiFi režim, licence/zveřejnění.
+- Otázky z Plan.md: povinní klienti (SharpCap + NINA potvrzeni), gain rozhodnut (`Gains`), hotspot jako výchozí WiFi režim, licence/zveřejnění.
 - ConformU na Windows PC pro referenční řádek matice (linux-arm64 verze už běží na vývojovém stroji).
 - Pořídit / připojit Zero W + CSI redukci 22→15 pin.
