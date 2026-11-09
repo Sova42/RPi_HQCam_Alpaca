@@ -1,4 +1,4 @@
-# Pokračování práce – stav k 8. 11. 2026
+# Pokračování práce – stav k 9. 11. 2026
 
 ## Prostředí
 
@@ -29,17 +29,17 @@ Podrobně: `docs/F1_protokol.md`, data `docs/f1/`, režimy `modes/imx477.json`.
 - `Picamera2.stop()` expozici nepřeruší (čeká do konce). Ukončení kamerového podprocesu: 64 ms, další expozice za 2,3 s → abort je možný jen s kamerou v samostatném procesu.
 - Metadata: `SensorTemperature` (1 °C) → `CCDTemperature` podporovat; `FrameWallClock` = konec expozice → `LastExposureStartTime = FrameWallClock − ExposureTime`.
 
-## Další postup
+### F2 – hotovo (backend, simulátor, worker)
+Podrobně: `docs/F2_protokol.md`, data `docs/f2/`.
+- `camera/`: `modes`, `limits` (3 vrstvy, `LimitError` s vrstvou), `raw` (unpacked/packed + SW ROI v jedné kopii), `frame` (neměnný `FrameRecord`), `backend` (rozhraní, `BackendSpec`), `sim` (`SimBackend`, `synth_image`), `picam2` (`Picamera2Backend`), `worker` (`CameraWorker`).
+- Kamera v samostatném procesu (spawn), pixely přes `/dev/shm` (rodič mapuje read-only a hned maže), abort = SIGKILL + nové otevření (~1,8 s do další expozice), automatická obnova po pádu, `PDEATHSIG`.
+- API workeru: `connect/disconnect`, `start_exposure(exposure_us, gain, mode_id, roi, light) → frame_id` (neblokující), `abort_exposure`, `snapshot()` (neměnný `Snapshot`: state, image_ready, last_frame, percent_completed, error, info), `limits(mode)`, `wait_frame`.
+- Neověřené režimy jen s `allow_unverified=True` (ověřen jen 4056×3040_12bit, `verified_limits` v `modes/imx477.json`).
+- Testy: `python3 -m unittest tests.test_core tests.test_worker` (33, PC i RPi). pytest není nainstalován → stdlib unittest.
+- **Soak 1 000 expozic na RPi 4: 0 záměn, 0 chyb, 10 abortů, RSS stabilní, `/dev/shm` čisté** → F2 splněno.
+- Cyklus: 1 ms plný snímek 0,31 s, 1 s expozice 1,24 s; dekódování plného snímku 57 ms.
 
-### F2 – kamerový backend a simulátor (další krok)
-1. `camera/backend.py`: rozhraní `CameraBackend` (open, close, expose(params) → FrameRecord, abort, capabilities/limits).
-2. `camera/picam2.py`: `Picamera2Backend` – řízený start pro každou expozici, kontrola metadat (ExposureTime ±1 %/60 µs, AnalogueGain), unpacked RAW12, identity transform.
-3. `camera/worker.py`: **kamera v samostatném procesu** (multiprocessing, fronta příkazů / výsledků, RAW přes sdílenou paměť); abort = ukončení procesu + nové otevření; stavový automat Disconnected → Connecting → Idle → Preparing → Exposing → Reading → Idle + ImageReady.
-4. `camera/frame.py`: neměnný `FrameRecord` (pixely, geometrie, požadované i skutečné parametry, `FrameWallClock`, start UTC, teplota senzoru, Bayer offset).
-5. `camera/raw.py`: buffer → ořez paddingu → SW ROI; packed varianta jako volba pro Zero W (využít `unpack_csi2p` z `tools/f1_raw.py`).
-6. `camera/limits.py`: tři vrstvy limitů – backend (110 µs – 694,4 s, gain 1–22,26), ověřený (do 600 s), uživatelský; nikdy tiché zkrácení/prodloužení.
-7. `camera/sim.py`: `SimBackend` se syntetickým nesouměrným obrazem (značky v rozích, BGGR, černá 256, deterministický šum, horké pixely), stejné rozhraní.
-8. Unit testy proti simulátoru (stavy, souběh, opakované čtení, abort); poté test 1 000 expozic na RPi 4 (paměť, záměna snímků).
+## Další postup
 
 ### F3 a dál
 9. F3: Alpaca HTTP vrstva (AlpycaDevice), Management API, Discovery UDP 32227, Camera V4, JSON `ImageArray` po blocích, `/setup`; ConformU nejprve proti simulátoru.

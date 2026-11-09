@@ -1,0 +1,47 @@
+{
+ "args": {
+  "backend": "picam2",
+  "count": 1000,
+  "exp_us": "1000,100000,1000000",
+  "gain": "1,2,4",
+  "roi": "full;0,0,1024,768;1001,1503,640,480",
+  "mode": "4056x3040_12bit",
+  "abort_every": 100,
+  "abort_exp_us": 5000000,
+  "kw": "{}",
+  "log": "out/f2_soak_1000.jsonl",
+  "timeout": 60.0
+ },
+ "backend": "picamera2",
+ "versions": {
+  "picamera2": "0.3.38",
+  "libcamera": null,
+  "model": "imx477"
+ },
+ "connect_s": 0.962,
+ "completed": 1000,
+ "requested": 1000,
+ "aborts": 10,
+ "restarts": 10,
+ "errors": [],
+ "mismatches": [],
+ "total_s": 663.9,
+ "cycle_s": {
+  "median": 0.337,
+  "max": 2.786
+ },
+ "rss_parent": {
+  "first_kb": 32464,
+  "last_kb": 34156,
+  "max_kb": 56700,
+  "growth_kb": 1692
+ },
+ "rss_child": {
+  "first_kb": 59760,
+  "last_kb": 59776,
+  "max_kb": 59776,
+  "growth_kb": 16
+ },
+ "shm_leftover": [],
+ "ok": true
+}

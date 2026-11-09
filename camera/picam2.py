@@ -60,7 +60,7 @@ class Picamera2Backend(CameraBackend):
                                    sensor.default_mode_id, sensor.source)
         import picamera2
         versions = {"picamera2": getattr(picamera2, "__version__", None) or _pkg_version("picamera2"),
-                    "libcamera": getattr(libcamera, "__version__", None) or _pkg_version("libcamera"),
+                    "libcamera": getattr(libcamera, "__version__", None) or _dpkg_version("libcamera0.*"),
                     "model": model}
         return CameraInfo(backend=self.name, sensor=self.sensor, transform="identity",
                           versions=versions, has_temperature=True)
@@ -149,5 +149,16 @@ def _pkg_version(name: str):
     try:
         from importlib.metadata import version
         return version(name)
+    except Exception:
+        return None
+
+
+def _dpkg_version(pattern: str):
+    """Verze balíčku z dpkg (libcamera nemá __version__ v Python modulu)."""
+    import subprocess
+    try:
+        out = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${Version}\\n", pattern],
+                             capture_output=True, text=True, timeout=5).stdout.split()
+        return out[1] if len(out) >= 2 else None
     except Exception:
         return None
