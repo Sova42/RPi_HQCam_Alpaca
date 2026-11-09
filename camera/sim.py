@@ -146,6 +146,8 @@ class SimBackend(CameraBackend):
         phase("exposing", wall_ns=time.time_ns())
         if req.frame_id in self.faults.get("error_on", ()):
             raise BackendError(f"simulovaná chyba expozice (snímek {req.frame_id})")
+        if req.frame_id in self.faults.get("hang_on", ()):
+            time.sleep(3600)        # zaseknutá kamera (test watchdogu workeru)
         if req.frame_id in self.faults.get("crash_on", ()):
             self._sleep(actual / 2e6, req.frame_id)
             os._exit(17)

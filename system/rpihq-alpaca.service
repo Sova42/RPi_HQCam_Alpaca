@@ -1,0 +1,44 @@
+[Unit]
+Description=rpihq-alpaca – ASCOM Alpaca Camera server pro RPi HQ kameru
+Documentation=file:///opt/rpihq-alpaca/docs/INSTALL.md
+After=network-online.target time-sync.target
+Wants=network-online.target
+
+[Service]
+Type=notify
+NotifyAccess=main
+User=rpihq
+Group=rpihq
+SupplementaryGroups=video render
+WorkingDirectory=/opt/rpihq-alpaca
+Environment=RPIHQ_CONFIG=/etc/rpihq-alpaca/config.toml
+Environment=RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca
+Environment=LIBCAMERA_LOG_LEVELS=*:WARN
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/opt/rpihq-alpaca/.venv/bin/python -m server.app
+
+# restart při pádu, zaseknutí (watchdog) i po změně profilu (kód 75 = rpi.apply_profile)
+Restart=on-failure
+RestartSec=3
+RestartForceExitStatus=75
+WatchdogSec=30
+TimeoutStartSec=90
+TimeoutStopSec=20
+# SIGTERM jen serveru (korektně zavře kameru), kamerový proces dostane SIGKILL až po timeoutu
+KillMode=mixed
+
+StateDirectory=rpihq-alpaca
+StateDirectoryMode=0700
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+LogRateLimitIntervalSec=30s
+LogRateLimitBurst=2000
+
+[Install]
+WantedBy=multi-user.target

@@ -56,7 +56,7 @@ install -m 644 "$HERE/time/rpihq-timesyncd.conf" /etc/systemd/timesyncd.conf.d/r
 systemctl restart systemd-timesyncd
 
 echo "== 5. oprávnění pro webové nastavení WiFi (polkit)"
-SVC_USER=${SUDO_USER:-zdenek}
+SVC_USER=${RPIHQ_USER:-${SUDO_USER:-zdenek}}   # install.sh --with-network předá rpihq
 cat > /etc/polkit-1/rules.d/50-rpihq-alpaca.rules <<POLKIT
 // rpihq-alpaca: uživatel serveru smí zapínat/vypínat existující profily NetworkManageru
 // (stránka /setup → WiFi); měnit profily ani vytvářet nové nesmí.

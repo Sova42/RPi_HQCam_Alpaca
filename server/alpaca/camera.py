@@ -43,7 +43,8 @@ _STATIC = {"description", "driverinfo", "driverversion", "interfaceversion", "na
 
 # Typovaná rozšíření (Action) – jen tato jména, parametry JSON s povolenými klíči.
 SUPPORTED_ACTIONS = ("rpi.get_capabilities", "rpi.get_sensor_modes", "rpi.get_last_frame_metadata",
-                     "rpi.get_diagnostics", "rpi.get_time", "rpi.set_time", "rpi.clear_time")
+                     "rpi.get_diagnostics", "rpi.get_time", "rpi.set_time", "rpi.clear_time",
+                     "rpi.apply_profile")
 
 
 @dataclass(frozen=True)
@@ -74,6 +75,9 @@ class AscomCamera:
         self._num_y: int | None = None
         self._gain_index = 0
         self._last_duration_s: float | None = None
+        self.overlay_path = None          # web.toml (nastaví app.build)
+        self.request_restart = None       # callable(důvod) – nastaví app.main
+        self.restart_requested = None
         # Connect/Disconnect (asynchronní, Platform 7) se provádějí v jednom vlákně v pořadí
         # příchodu – opakované a střídané volání tak nikdy neběží souběžně.
         self._life_q: queue.Queue = queue.Queue()
@@ -175,7 +179,8 @@ class AscomCamera:
             raise InvalidValue(f"Parameters není JSON: {raw[:80]!r}") from None
         if not isinstance(args, dict):
             raise InvalidValue("Parameters musí být JSON objekt")
-        allowed = {"rpi.set_time": {"offset_s", "rtt_s", "source"}}.get(name, set())
+        allowed = {"rpi.set_time": {"offset_s", "rtt_s", "source"},
+                   "rpi.apply_profile": {"profile"}}.get(name, set())
         extra = set(args) - allowed
         if extra:
             raise InvalidValue(f"{name}: nepovolené parametry {sorted(extra)}")
@@ -232,6 +237,26 @@ class AscomCamera:
         except (KeyError, TypeError, ValueError) as e:
             raise InvalidValue(f"rpi.set_time: {e}") from None
         return self.timesync.status()
+
+    def _action_apply_profile(self, args):
+        """Uloží profil do web.toml a restartuje server (jen pod systemd – jinak by jen skončil)."""
+        from server import config as config_mod
+        from server import sdnotify
+        from server import settings as settings_mod
+        prof = str(args.get("profile", ""))
+        if prof not in ["auto", *config_mod.profile_names()]:
+            raise InvalidValue(f"neznámý profil {prof!r}")
+        if self.overlay_path is None or self.request_restart is None:
+            raise InvalidOperation("změna profilu není v tomto spuštění k dispozici")
+        if not sdnotify.under_systemd():
+            raise InvalidOperation("restart je možný jen ve službě systemd (rpihq-alpaca.service)")
+        if self._snap().state in BUSY:
+            raise InvalidOperation("nelze během expozice")
+        ov = settings_mod.read_overlay(self.overlay_path)
+        ov.setdefault("server", {})["profile"] = prof
+        settings_mod.write_overlay(self.overlay_path, ov)
+        self.request_restart(f"profil {prof}")
+        return {"profile": prof, "restart": True}
 
     def _action_clear_time(self, args):
         self.timesync.clear_offset()

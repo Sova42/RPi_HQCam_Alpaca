@@ -13,6 +13,7 @@ import signal
 import socketserver
 import sys
 import threading
+import time
 from wsgiref.simple_server import ServerHandler, WSGIRequestHandler, WSGIServer, make_server
 
 from camera.backend import PICAMERA2, SIM, BackendSpec
@@ -23,15 +24,52 @@ from . import settings as settings_mod
 from .alpaca.camera import AscomCamera
 from .alpaca.http import create_app
 from .discovery import DiscoveryResponder
+from . import sdnotify
+
+EXIT_RESTART = 75     # systemd: RestartForceExitStatus=75 → restart (např. po změně profilu)
 
 VERSION = "0.3.0"
 log = logging.getLogger("rpihq")
 
 
 class ThreadingWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
-    """Každý požadavek ve vlastním vlákně – stahování snímku neblokuje dotazy na stav."""
+    """Každý požadavek ve vlastním vlákně – stahování snímku neblokuje dotazy na stav.
+
+    Počet souběžně obsluhovaných požadavků je omezen (``max_concurrent``); další čekají
+    ve frontě spojení jádra – zahlcení klienty nevyčerpá paměť ani vlákna desky.
+    """
     daemon_threads = True
     allow_reuse_address = True
+    max_concurrent = 16
+    request_queue_size = 32
+
+    def server_activate(self):
+        self._slots = threading.BoundedSemaphore(self.max_concurrent)
+        self.heartbeat = time.monotonic()
+        super().server_activate()
+
+    def service_actions(self):
+        self.heartbeat = time.monotonic()
+
+    def all_busy(self) -> bool:
+        if self._slots.acquire(blocking=False):
+            self._slots.release()
+            return False
+        return True
+
+    def process_request(self, request, client_address):
+        self._slots.acquire()
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 
 class CloseServerHandler(ServerHandler):
@@ -92,6 +130,7 @@ def build(cfg: config_mod.Config):
                           allow_unverified=cfg.allow_unverified,
                           release_previous_on_start=cfg.release_previous_on_start)
     device = AscomCamera(worker, name=cfg.name, driver_version=VERSION, unique_id=cfg.unique_id)
+    device.overlay_path = cfg.overlay_path
     info = {"ServerName": "rpihq-alpaca", "Manufacturer": "rpihq-alpaca",
             "ManufacturerVersion": VERSION, "Location": cfg.location}
     return worker, device, create_app(device, info, cfg.port, cfg.json_block_bytes, cfg=cfg)
@@ -139,16 +178,40 @@ def main(argv=None):
         stop.set()
         threading.Thread(target=httpd.shutdown, daemon=True).start()
 
+    # rpi.apply_profile: po odeslání odpovědi ukončit server s kódem 75 (systemd restartuje)
+    device.request_restart = lambda why: (setattr(device, "restart_requested", why),
+                                          threading.Timer(0.5, httpd.shutdown).start())
+
     signal.signal(signal.SIGTERM, on_signal)
     signal.signal(signal.SIGINT, on_signal)
+    wd = None
+    interval = sdnotify.watchdog_interval_s()
+    if interval:
+        def healthy():
+            age = time.monotonic() - httpd.heartbeat
+            if age > interval * 0.8 and not httpd.all_busy():
+                return False, f"HTTP smyčka neodpovídá {age:.0f} s"
+            t = worker._thread
+            if worker.snapshot().connected and (t is None or not t.is_alive()):
+                return False, "supervisor kamery neběží"
+            return True, ""
+        wd = sdnotify.Watchdog(healthy, interval)
+        wd.start()
+    sdnotify.notify(f"READY=1\nSTATUS=port {cfg.port}, profil {cfg.profile}")
     try:
         httpd.serve_forever(poll_interval=0.5)
     finally:
+        sdnotify.notify("STOPPING=1")
+        if wd:
+            wd.stop.set()
         if disc:
             disc.close()
         worker.disconnect()
         httpd.server_close()
         log.info("ukončeno")
+    if device.restart_requested:
+        log.info("restart vyžádán (%s) – kód %s", device.restart_requested, EXIT_RESTART)
+        return EXIT_RESTART
     return 0
 
 

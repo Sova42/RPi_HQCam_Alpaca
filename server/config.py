@@ -17,6 +17,8 @@ from camera.limits import LimitSet, Range
 
 CANDIDATES = (Path("/etc/rpihq-alpaca/config.toml"), Path.home() / ".config/rpihq-alpaca/config.toml")
 USER_DIR = Path.home() / ".config/rpihq-alpaca"
+# služba systemd: StateDirectory → RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca (uuid, web.toml)
+STATE_ENV = "RPIHQ_STATE_DIR"
 PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 
 
@@ -130,7 +132,9 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
 
 
 def overlay_path_for(path: Path | None) -> Path:
-    """web.toml vedle konfigurace, pokud je adresář zapisovatelný, jinak v ~/.config/rpihq-alpaca."""
+    """web.toml: $RPIHQ_STATE_DIR, jinak vedle konfigurace (je-li zapisovatelná), jinak ~/.config/rpihq-alpaca."""
+    if os.environ.get(STATE_ENV):
+        return Path(os.environ[STATE_ENV]) / "web.toml"
     if path is not None and os.access(path.parent, os.W_OK):
         return path.parent / "web.toml"
     return USER_DIR / "web.toml"
@@ -141,7 +145,8 @@ def profile_names() -> list[str]:
 
 
 def _unique_id(path: Path | None) -> str:
-    dirs = ([path.parent] if path is not None else []) + [USER_DIR]
+    dirs = ([Path(os.environ[STATE_ENV])] if os.environ.get(STATE_ENV) else []) + \
+        ([path.parent] if path is not None else []) + [USER_DIR]
     for d in dirs:
         f = d / "uuid"
         if f.exists():

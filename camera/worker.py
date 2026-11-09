@@ -213,8 +213,11 @@ class CameraWorker:
     def __init__(self, spec: BackendSpec, *, user_limits: dict[str, LimitSet] | None = None,
                  allow_unverified: bool = False, mp_context: str = "spawn",
                  ready_timeout: float = 60.0, max_crash_restarts: int = 3,
-                 release_previous_on_start: bool = False):
+                 release_previous_on_start: bool = False, exposure_grace_s: float = 60.0):
         self.spec = spec
+        # watchdog expozice: když snímek nedorazí do expozice + grace, kamerový proces se zabije
+        # a otevře znovu (zaseknutá libcamera) – expozice skončí chybou, ne věčným čekáním
+        self.exposure_grace_s = exposure_grace_s
         # úsporné profily (Zero): předchozí snímek se uvolní hned při StartExposure – ASCOM ho po
         # StartExposure stejně nevydá (ImageReady=False), šetří to jeden plný snímek v RAM
         self.release_previous_on_start = release_previous_on_start
@@ -527,12 +530,30 @@ class CameraWorker:
                         self._error = "otevření kamery vypršelo"
                         self._spawn_at = float("inf")   # zalogovat a zabít jen jednou
                     proc.kill()
+                else:
+                    self._check_exposure_timeout(proc)
         except Exception:  # pragma: no cover – supervisor nesmí tiše zemřít
             log.exception("supervisor kamery selhal")
             with self._cv:
                 self._error = "interní chyba supervisoru kamery"
                 self._state = State.DISCONNECTED
                 self._cv.notify_all()
+
+    def _check_exposure_timeout(self, proc) -> None:
+        with self._cv:
+            req, sent, t0 = self._current, self._sent, self._exp_mono
+            if req is None or not sent or t0 is None or proc is not self._proc:
+                return
+            limit = req.exposure_us / 1e6 + self.exposure_grace_s
+            if time.monotonic() - t0 <= limit:
+                return
+            log.error("snímek %s nedorazil do %.0f s (expozice %.1f s) – restart kamerového procesu",
+                      req.frame_id, limit, req.exposure_us / 1e6)
+            self._fail(f"snímek nedorazil do {limit:.0f} s – kamera restartována")
+            self._killed.add(proc.pid)      # záměrné ukončení: nepočítá se jako pád
+            self._child_ready = False
+            self._unlink(req.frame_id)
+        proc.kill()
 
     def _drain(self, proc, conn) -> None:
         try:
