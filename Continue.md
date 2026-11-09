@@ -39,10 +39,20 @@ Podrobně: `docs/F2_protokol.md`, data `docs/f2/`.
 - **Soak 1 000 expozic na RPi 4: 0 záměn, 0 chyb, 10 abortů, RSS stabilní, `/dev/shm` čisté** → F2 splněno.
 - Cyklus: 1 ms plný snímek 0,31 s, 1 s expozice 1,24 s; dekódování plného snímku 57 ms.
 
+### F3 – rozpracováno (server běží, chybí ConformU)
+Podrobně: `docs/F3_protokol.md`.
+- Závislost: `falcon==4.0.2` v `requirements.txt`, nainstalováno do `.venv` lokálně i na RPi (pip, bez sudo).
+- `server/`: `alpaca/common.py` (chyby, Params, transakční ID), `alpaca/camera.py` (`AscomCamera` – Camera V4), `alpaca/http.py` (Falcon routy), `jsonimage.py` (bloková JSON X-major), `discovery.py` (UDP 32227), `config.py` (TOML + UUID), `app.py`.
+- Start: `.venv/bin/python -m server.app [--backend sim|picam2] [--port 11111]`; příklad konfigurace `config.example.toml`.
+- Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery` (46, PC i RPi; lokálně `.venv/bin/python`).
+- Skutečná kamera po síti: connect 2 s, 1 s expozice → ImageReady 1,32 s, plný snímek JSON 49 MB za 1,6 s, discovery OK.
+- Gain **provizorně** `AnalogueGain × 100` (100–2226) – čeká na rozhodnutí.
+- **ConformU**: stažení `conformu.4.5.3.linux-arm64.tar.gz` (GitHub ASCOMInitiative/ConformU, vydání v4.5.3) do tohoto stroje zablokovalo oprávnění auto režimu. Možnosti: spustit ConformU na Windows PC proti `http://Pi4-HQCam.local:11111` (server se simulátorem: `--backend sim`), nebo povolit stažení/spuštění linux-arm64 verze zde.
+
 ## Další postup
 
 ### F3 a dál
-9. F3: Alpaca HTTP vrstva (AlpycaDevice), Management API, Discovery UDP 32227, Camera V4, JSON `ImageArray` po blocích, `/setup`; ConformU nejprve proti simulátoru.
+9. F3 dokončit: ConformU proti simulátoru (`--backend sim`), opravit nálezy, pak proti kameře na RPi 4 (Ethernet); rozhodnout gain.
 10. F4: ImageBytes (hlavička V1, UInt16 přenosově, X-major), test shody JSON vs. ImageBytes; ověřit stahování v NINA **i SharpCap**.
 11. F5: síť (WiFi klient/hotspot, USB gadget, discovery na `usb0`), synchronizace času (chrony z PC) – nutná pro `LastExposureStartTime`.
 12. F6: profil Zero W (512 MB) – packed RAW, méně bufferů, měření paměti; rozhodne, zda plný RAW na Zero W projde.
