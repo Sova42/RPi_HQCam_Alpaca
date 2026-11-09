@@ -338,7 +338,18 @@
      "padding_bytes_per_row": 30
     }
    },
-   "status": "probed"
+   "status": "verified",
+   "verified_limits": {
+    "exposure_us": [
+     56,
+     600000000
+    ],
+    "gain": [
+     1.0,
+     22.2608699798584
+    ],
+    "source": "F7 2026-11-09: tools/f7_mode_check.py – horké pixely ve tmě: 31/48 přesně na pozici binningu stejné barvy, 0 posunutých (17 opraveno senzorem), fáze BGGR; expozice 56 µs, 1 ms, 1 s, 10 s, 60 s, 200 s, 600 s bez starého snímku (docs/f7/)"
+   }
   },
   {
    "id": "4056x2160_12bit",

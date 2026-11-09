@@ -162,7 +162,8 @@ class AlpacaTest(unittest.TestCase):
         for flag in ("canstopexposure", "canasymmetricbin", "canfastreadout", "cangetcoolerpower",
                      "canpulseguide", "cansetccdtemperature", "hasshutter"):
             self.assertIs(v(flag), False, flag)
-        self.assertEqual(v("readoutmodes"), ["4056x3040 RAW12"])
+        self.assertEqual(v("readoutmodes"), ["4056x3040 RAW12", "2028x1520 RAW12 (bin 2x2)"])
+        self.assertEqual(v("readoutmode"), 0)
         self.assertIn("rpi.get_capabilities", v("supportedactions"))
         self.assertEqual(v("ccdtemperature"), 23.0)
         for m in ("gainmin", "gainmax", "offset", "offsetmin", "offsetmax", "offsets", "cooleron", "coolerpower",
@@ -194,6 +195,22 @@ class AlpacaTest(unittest.TestCase):
         md = json.loads(self.ok(self.put("action", Action="rpi.get_last_frame_metadata", Parameters=""))["Value"])
         self.assertEqual(md["requested_exposure_us"], 2000)
 
+    def test_binned_readout_mode(self):
+        self.ok(self.put("readoutmode", ReadoutMode=1))
+        try:
+            v = self.value
+            self.assertEqual((v("cameraxsize"), v("cameraysize"), v("numx"), v("numy")), (2028, 1520, 2028, 1520))
+            self.assertEqual((v("pixelsizex"), v("bayeroffsetx"), v("bayeroffsety")), (3.1, 1, 1))
+            self.assertEqual(v("exposuremin"), 56e-6)
+            self.expose(0.001)
+            rec = self.worker.snapshot().last_frame
+            self.assertEqual((rec.mode_id, rec.pixels.shape, rec.bayer_pattern), ("2028x1520_12bit", (1520, 2028), "BGGR"))
+            arr = np.array(json.loads(self.get("imagearray").content)["Value"])
+            self.assertEqual(arr.shape, (2028, 1520))
+        finally:
+            self.ok(self.put("readoutmode", ReadoutMode=0))
+        self.assertEqual(self.value("cameraxsize"), 4056)
+
     def test_invalid_values(self):
         self.err(self.put("binx", BinX=2), 0x401)
         self.err(self.put("gain", Gain=-1), 0x401)
@@ -201,7 +218,7 @@ class AlpacaTest(unittest.TestCase):
         self.ok(self.put("gain", Gain=19))
         self.assertEqual(self.value("gain"), 19)
         self.ok(self.put("gain", Gain=0))
-        self.err(self.put("readoutmode", ReadoutMode=1), 0x401)
+        self.err(self.put("readoutmode", ReadoutMode=2), 0x401)
         self.err(self.put("startexposure", Duration=-1, Light="true"), 0x401)
         self.err(self.put("startexposure", Duration=0.0001, Light="true"), 0x401)   # < 110 µs
         self.err(self.put("startexposure", Duration=601, Light="true"), 0x401)

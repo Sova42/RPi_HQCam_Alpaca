@@ -129,10 +129,13 @@ class AscomCamera:
         return self.worker.snapshot()
 
     def _modes(self):
+        """Režimy pro ReadoutModes: výchozí (plný) režim jako index 0, ostatní v pořadí deskriptoru."""
         info = self._snap().info
         if info is None:
             raise NotConnected()
-        return info.sensor.modes
+        modes = info.sensor.modes
+        default = info.sensor.default_mode_id
+        return tuple(sorted(modes, key=lambda m: m.id != default))
 
     def _mode(self):
         return self._modes()[self._mode_index]
@@ -197,14 +200,14 @@ class AscomCamera:
                 "can_abort": True, "image_transfer": ["imagebytes", "json"], "versions": info.versions}
 
     def _action_get_sensor_modes(self, args):
-        info = self._need_info()
-        return [{"id": m.id, "width": m.width, "height": m.height, "bit_depth": m.bit_depth,
+        self._need_info()
+        return [{"readout_mode": i, "id": m.id, "width": m.width, "height": m.height, "bit_depth": m.bit_depth,
                  "readout": m.readout, "bin_factor": m.bin_factor, "sensor_crop": list(m.sensor_crop),
                  "bayer_pattern": m.bayer_pattern, "status": m.status,
                  "exposure_us_backend": [m.backend_limits.exposure_us.lo, m.backend_limits.exposure_us.hi],
                  "exposure_us_verified": None if m.verified_limits is None else
                  [m.verified_limits.exposure_us.lo, m.verified_limits.exposure_us.hi]}
-                for m in info.sensor.modes]
+                for i, m in enumerate(self._modes())]   # index = ASCOM ReadoutMode
 
     def _action_get_last_frame_metadata(self, args):
         f = self._snap().last_frame

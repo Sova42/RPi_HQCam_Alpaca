@@ -22,7 +22,8 @@ class ModesTest(unittest.TestCase):
         self.assertEqual(FULL.bayer_pattern, "BGGR")
         self.assertEqual(FULL.verified_limits.exposure_us, Range(110, 600_000_000))
         self.assertEqual(SENSOR.default_mode_id, FULL.id)
-        self.assertEqual(SENSOR.filtered(False).modes, (FULL,))
+        self.assertEqual([m.id for m in SENSOR.filtered(False).modes], ["2028x1520_12bit", "4056x3040_12bit"])
+        self.assertEqual(SENSOR.mode("2028x1520_12bit").bin_factor, 2)
 
     def test_black_level_per_depth(self):
         self.assertEqual(SENSOR.mode("4056x3040_10bit").black_level, 64)

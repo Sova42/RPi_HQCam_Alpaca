@@ -309,7 +309,7 @@ class WorkerFaultTest(unittest.TestCase):
         w.connect(timeout=30)
         try:
             # simulátor bez include_probed nabízí jen ověřený plný režim
-            self.assertEqual([m.id for m in w.snapshot().info.sensor.modes], ["4056x3040_12bit"])
+            self.assertEqual([m.id for m in w.snapshot().info.sensor.modes], ["2028x1520_12bit", "4056x3040_12bit"])
             with self.assertRaises(KeyError):
                 w.start_exposure(1000, 1.0, mode_id=SMALL)
         finally:
