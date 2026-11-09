@@ -13,6 +13,7 @@ Orientace identity → BGGR (F1), RAW bez posunu bitů.
 """
 from __future__ import annotations
 
+import dataclasses
 import os
 import time
 
@@ -56,8 +57,7 @@ class Picamera2Backend(CameraBackend):
         modes = tuple(m for m in sensor.modes if (m.width, m.height, m.bit_depth) in available)
         if not modes:
             raise BackendError("žádný z popsaných režimů kamera nenabízí")
-        self.sensor = type(sensor)(sensor.sensor, sensor.pixel_size_um, sensor.rotation, modes,
-                                   sensor.default_mode_id, sensor.source)
+        self.sensor = dataclasses.replace(sensor, modes=modes)   # zachová i gain_model
         import picamera2
         versions = {"picamera2": getattr(picamera2, "__version__", None) or _pkg_version("picamera2"),
                     "libcamera": getattr(libcamera, "__version__", None) or _dpkg_version("libcamera0.*"),
