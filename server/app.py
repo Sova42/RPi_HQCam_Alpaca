@@ -69,8 +69,11 @@ def build(cfg: config_mod.Config):
     opts = dict(cfg.backend_options)
     if cfg.backend == "sim":
         opts.setdefault("include_probed", cfg.allow_unverified)
+        # simulátor nemá packed/buffer/náhled – volby profilu pro Picamera2 vynechat
+        opts = {k: v for k, v in opts.items() if k not in ("packed", "buffer_count", "preview_size")}
     worker = CameraWorker(BackendSpec(target, opts), user_limits=cfg.user_limits,
-                          allow_unverified=cfg.allow_unverified)
+                          allow_unverified=cfg.allow_unverified,
+                          release_previous_on_start=cfg.release_previous_on_start)
     device = AscomCamera(worker, name=cfg.name, driver_version=VERSION, unique_id=cfg.unique_id)
     info = {"ServerName": "rpihq-alpaca", "Manufacturer": "rpihq-alpaca",
             "ManufacturerVersion": VERSION, "Location": cfg.location}
@@ -81,6 +84,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config")
     ap.add_argument("--backend", choices=["sim", "picam2"])
+    ap.add_argument("--profile", help="pi4 | zero2 | zero | auto (výchozí podle desky)")
     ap.add_argument("--port", type=int)
     ap.add_argument("--no-discovery", action="store_true")
     ap.add_argument("--connect", action="store_true", help="připojit kameru hned po startu")
@@ -88,7 +92,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     logging.basicConfig(level=a.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
-    cfg = config_mod.load(a.config)
+    cfg = config_mod.load(a.config, a.profile)
     if a.backend:
         cfg.backend = a.backend
     if a.port:
@@ -99,8 +103,9 @@ def main(argv=None):
 
     httpd = make_server(cfg.bind, cfg.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler)
     disc = DiscoveryResponder(cfg.port).start() if cfg.discovery else None
-    log.info("rpihq-alpaca %s: http://%s:%s/ backend=%s uuid=%s config=%s", VERSION, cfg.bind or "0.0.0.0",
-             cfg.port, cfg.backend, cfg.unique_id, cfg.path)
+    log.info("rpihq-alpaca %s: http://%s:%s/ backend=%s profil=%s (%s) uuid=%s config=%s", VERSION,
+             cfg.bind or "0.0.0.0", cfg.port, cfg.backend, cfg.profile, cfg.board_model or "?",
+             cfg.unique_id, cfg.path)
     if a.connect:
         threading.Thread(target=worker.connect, kwargs={"wait": False}, daemon=True).start()
 

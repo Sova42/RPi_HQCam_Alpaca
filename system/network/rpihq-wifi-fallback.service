@@ -1,0 +1,8 @@
+[Unit]
+Description=rpihq-alpaca: nouzový WiFi hotspot, když známá síť není dostupná
+After=NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/rpihq-wifi-fallback.sh

@@ -280,6 +280,18 @@ class WorkerFaultTest(unittest.TestCase):
         self.assertEqual(shm_files(w), [])
         self.assertEqual([t for t in threading.enumerate() if t.name == "camera-supervisor"], [])
 
+    def test_release_previous_on_start(self):
+        w = CameraWorker(sim(), allow_unverified=True, release_previous_on_start=True)
+        w.connect(timeout=30)
+        try:
+            rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
+            self.assertIs(w.snapshot().last_frame, rec)
+            w.start_exposure(300_000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8))
+            self.assertIsNone(w.snapshot().last_frame)      # uvolněn hned při startu
+            w.wait_state(lambda s: s.image_ready, 10)
+        finally:
+            w.disconnect()
+
     def test_user_limits(self):
         w = CameraWorker(sim(), allow_unverified=True,
                          user_limits={SMALL: LimitSet(Range(1000, 2_000_000), Range(1.0, 4.0))})

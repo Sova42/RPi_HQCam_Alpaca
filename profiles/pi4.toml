@@ -1,0 +1,15 @@
+# Raspberry Pi 4 (2 GB a více) – referenční profil
+[profile]
+description = "RPi 4: unpacked RAW, 2 buffery, náhled 640×480"
+match = ["Raspberry Pi 4", "Raspberry Pi 400", "Compute Module 4", "Raspberry Pi 5"]
+
+[camera.options]
+packed = false          # SBGGR12 unpacked: 24,7 MB / buffer, bez rozbalování
+buffer_count = 2
+preview_size = [640, 480]
+
+[worker]
+release_previous_on_start = false
+
+[server]
+json_block_bytes = 1048576

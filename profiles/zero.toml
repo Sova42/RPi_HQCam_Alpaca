@@ -1,0 +1,15 @@
+# Raspberry Pi Zero W (původní, 512 MB, ARMv6) – okrajová varianta, neověřeno (F6)
+[profile]
+description = "Zero W: jako zero2; podpora jen po ověření plného RAW v 512 MB"
+match = ["Zero W", "Zero Rev"]
+
+[camera.options]
+packed = true
+buffer_count = 1
+preview_size = [320, 240]
+
+[worker]
+release_previous_on_start = true
+
+[server]
+json_block_bytes = 131072

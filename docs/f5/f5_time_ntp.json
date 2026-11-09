@@ -1,0 +1,48 @@
+{
+ "host": "http://10.42.0.130:11111",
+ "clock": {
+  "offset_pc_minus_server_s": -0.0063,
+  "uncertainty_s": 0.0011,
+  "rtt_min_ms": 2.17,
+  "rtt_median_ms": 2.27
+ },
+ "server_time_mode_before": "ntp",
+ "server_system": {
+  "service": "timedatectl",
+  "synchronized": true,
+  "detail": {
+   "NTP": "yes",
+   "NTPSynchronized": "yes",
+   "CanNTP": "yes",
+   "Server": "5.45.97.204 (2.debian.pool.ntp.org)",
+   "Poll interval": "34min 8s (min: 32s; max 34min 8s)",
+   "Stratum": "2",
+   "Offset": "+3.952ms",
+   "Delay": "22.556ms"
+  }
+ },
+ "exposures": [
+  {
+   "i": 0,
+   "LastExposureStartTime": "2026-11-09T13:13:53.242",
+   "LastExposureDuration": 0.999374,
+   "start_minus_pc_send_s": 0.0916,
+   "pc_ready_minus_end_s": 0.2046
+  },
+  {
+   "i": 1,
+   "LastExposureStartTime": "2026-11-09T13:13:54.550",
+   "LastExposureDuration": 0.999374,
+   "start_minus_pc_send_s": 0.0913,
+   "pc_ready_minus_end_s": 0.2067
+  },
+  {
+   "i": 2,
+   "LastExposureStartTime": "2026-11-09T13:13:55.852",
+   "LastExposureDuration": 0.999374,
+   "start_minus_pc_send_s": 0.0911,
+   "pc_ready_minus_end_s": 0.2576
+  }
+ ],
+ "ok": true
+}

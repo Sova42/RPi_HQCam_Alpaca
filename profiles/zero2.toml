@@ -1,0 +1,15 @@
+# Raspberry Pi Zero 2 W (512 MB) – úsporný profil
+[profile]
+description = "Zero 2 W: packed RAW (−25 % CMA), 1 buffer, malý náhled, uvolnění předchozího snímku"
+match = ["Zero 2"]
+
+[camera.options]
+packed = true           # SBGGR12_CSI2P: 18,6 MB / buffer, rozbalení v CPU
+buffer_count = 1
+preview_size = [320, 240]
+
+[worker]
+release_previous_on_start = true   # při StartExposure zahodit předchozí snímek (ASCOM ho už nevydá)
+
+[server]
+json_block_bytes = 262144

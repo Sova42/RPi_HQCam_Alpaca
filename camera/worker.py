@@ -212,8 +212,12 @@ def _child_main(conn, spec: BackendSpec, directory: str, prefix: str, parent_pid
 class CameraWorker:
     def __init__(self, spec: BackendSpec, *, user_limits: dict[str, LimitSet] | None = None,
                  allow_unverified: bool = False, mp_context: str = "spawn",
-                 ready_timeout: float = 60.0, max_crash_restarts: int = 3):
+                 ready_timeout: float = 60.0, max_crash_restarts: int = 3,
+                 release_previous_on_start: bool = False):
         self.spec = spec
+        # úsporné profily (Zero): předchozí snímek se uvolní hned při StartExposure – ASCOM ho po
+        # StartExposure stejně nevydá (ImageReady=False), šetří to jeden plný snímek v RAM
+        self.release_previous_on_start = release_previous_on_start
         self.user_limits = dict(user_limits or {})
         self.allow_unverified = allow_unverified
         self.ctx = mp.get_context(mp_context)
@@ -347,6 +351,8 @@ class CameraWorker:
             self._current = req
             self._sent = False
             self._image_ready = False
+            if self.release_previous_on_start:
+                self._last = None
             self._error = None
             self._exp_wall_ns = None
             self._exp_mono = None

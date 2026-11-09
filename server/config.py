@@ -17,6 +17,7 @@ from camera.limits import LimitSet, Range
 
 CANDIDATES = (Path("/etc/rpihq-alpaca/config.toml"), Path.home() / ".config/rpihq-alpaca/config.toml")
 USER_DIR = Path.home() / ".config/rpihq-alpaca"
+PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 
 
 @dataclass
@@ -31,6 +32,10 @@ class Config:
     location: str = ""
     user_limits: dict = field(default_factory=dict)   # mode_id → LimitSet
     json_block_bytes: int = 1 << 20
+    release_previous_on_start: bool = False
+    profile: str = ""
+    profile_description: str = ""
+    board_model: str = ""
     unique_id: str = ""
     path: Path | None = None
 
@@ -55,19 +60,63 @@ def find_config(explicit: str | None) -> Path | None:
     return None
 
 
-def load(explicit: str | None = None) -> Config:
+def board_model() -> str:
+    try:
+        return Path("/proc/device-tree/model").read_bytes().rstrip(b"\x00").decode(errors="replace")
+    except OSError:
+        return ""
+
+
+def load_profile(name: str) -> dict:
+    p = PROFILES_DIR / f"{name}.toml"
+    if not p.exists():
+        raise ValueError(f"neznámý profil {name!r} (k dispozici: "
+                         f"{', '.join(sorted(x.stem for x in PROFILES_DIR.glob('*.toml')))})")
+    return tomllib.loads(p.read_text())
+
+
+def detect_profile(model: str) -> str:
+    """Profil podle modelu desky (pole match v profiles/*.toml); neznámá deska → pi4."""
+    best, best_len = "pi4", 0
+    for p in sorted(PROFILES_DIR.glob("*.toml")):
+        for m in tomllib.loads(p.read_text()).get("profile", {}).get("match", []):
+            if m in model and len(m) > best_len:      # nejdelší shoda ("Zero 2" před "Zero")
+                best, best_len = p.stem, len(m)
+    return best
+
+
+def _merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def load(explicit: str | None = None, profile: str | None = None) -> Config:
+    """Konfigurace = profil desky (výchozí hodnoty) přepsaný konfiguračním souborem."""
     path = find_config(explicit)
-    data = {}
+    user = {}
     if path is not None and path.exists():
-        data = tomllib.loads(path.read_text())
-    srv, cam = data.get("server", {}), data.get("camera", {})
+        user = tomllib.loads(path.read_text())
+    model = board_model()
+    name = profile or user.get("server", {}).get("profile", "auto")
+    if name == "auto":
+        name = detect_profile(model)
+    prof = load_profile(name)
+    data = _merge({k: v for k, v in prof.items() if k != "profile"}, user)
+    srv, cam, wrk = data.get("server", {}), data.get("camera", {}), data.get("worker", {})
     cfg = Config(
         port=int(srv.get("port", 11111)), bind=str(srv.get("bind", "")),
         discovery=bool(srv.get("discovery", True)), name=str(srv.get("name", "RPi HQ Camera")),
         location=str(srv.get("location", "")), json_block_bytes=int(srv.get("json_block_bytes", 1 << 20)),
         backend=str(cam.get("backend", "picam2")), backend_options=dict(cam.get("options", {})),
         allow_unverified=bool(cam.get("allow_unverified", False)),
-        user_limits=_limits(cam.get("limits", {})), path=path)
+        user_limits=_limits(cam.get("limits", {})),
+        release_previous_on_start=bool(wrk.get("release_previous_on_start", False)),
+        profile=name, profile_description=str(prof.get("profile", {}).get("description", "")),
+        board_model=model, path=path)
+    if "preview_size" in cfg.backend_options:
+        cfg.backend_options["preview_size"] = tuple(cfg.backend_options["preview_size"])
     cfg.unique_id = _unique_id(path)
     return cfg
 
