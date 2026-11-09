@@ -1,6 +1,6 @@
-# F3 – Alpaca server (protokol): stav
+# F3 – Alpaca server (protokol): protokol
 
-9. 11. 2026 · rozpracováno – chybí běh ConformU
+9. 11. 2026 · **hotovo – ConformU bez chyb proti simulátoru i proti kameře na RPi 4**
 
 ## Spuštění
 
@@ -32,7 +32,7 @@ Konfigurace: `config.example.toml` → `~/.config/rpihq-alpaca/config.toml` (neb
 | SensorType / BayerOffsetX / Y | 2 (RGGB) / 1 / 1 (identity → BGGR, F1) |
 | MaxADU / PixelSize | 4095 / 1,55 µm |
 | ExposureMin / Max / Resolution | 0,00011 s / 600 s (ověřené limity) / 1 µs |
-| Gain / GainMin / GainMax | **provizorně** `AnalogueGain × 100` → 100–2226; `Gains` NotImplemented |
+| Gain / GainMin / GainMax | **provizorně** `AnalogueGain × 100` → 100–2226; `Gains` NotImplemented; skutečný gain je kvantovaný (viz níže), v `FrameRecord.gain` |
 | CCDTemperature | `SensorTemperature` (1 °C): při připojení z 1ms snímku, pak z posledního snímku |
 | CanAbortExposure | True (abort = restart kamerového procesu) |
 | CanStopExposure, CanFastReadout, CanPulseGuide, CanSetCCDTemperature, CanGetCoolerPower, CanAsymmetricBin, HasShutter | False |
@@ -61,9 +61,33 @@ transakční ID a chybné hodnoty → 400, velikost písmen GET/PUT, chybné URL
 | `ImageArray` JSON plný snímek | 49,3 MB za **1,6 s**, 4056 × 3040, X-major, černá úroveň 256 |
 | Ukončení SIGTERM | čisté, kamerový proces ukončen, `/dev/shm` prázdné |
 
-## Zbývá do „hotovo“
+## ConformU 4.5.3 (linux-arm64, spuštěn na vývojovém stroji)
 
-- [ ] **ConformU proti simulátoru, pak proti kameře** (stažení ConformU sem zablokovalo oprávnění – spustit ručně, viz Continue.md).
-- [ ] Rozhodnout gain (číselná stupnice ×100 vs. seznam `Gains`).
+Nástroj: `../conformu-4.5.3/conformu` (mimo repozitář). Protokoly: `docs/f3/conformu_*`.
+
+| Cíl | `alpacaprotocol` | `conformance` |
+| --- | --- | --- |
+| Simulátor (`--backend sim`, localhost) | 0 chyb, 0 problémů | **0 chyb, 0 problémů, 0 časových** – „passes ASCOM validation“ |
+| Kamera RPi 4 (USB gadget, 10.42.0.130) | 0 chyb, 0 problémů | **0 chyb, 0 problémů, 0 časových** – „passes ASCOM validation“ |
+
+Informační hlášky (ne chyby): Action netestovatelné, DeviceState bez CoolerPower/HeatSinkTemperature/IsPulseGuiding (nepodporováno), u protokolu InvalidOperation při opakovaném StartExposure během běžící expozice. Plný snímek přes JSON v ConformU: 6,4 s (kamera, včetně parsování v ConformU).
+
+### Nálezy ConformU a opravy
+
+| Nález | Příčina | Oprava |
+| --- | --- | --- |
+| Náhodné „An error occurred while sending the request“ u PUT | wsgiref zavírá spojení po odpovědi bez `Connection: close`; .NET klient poslal další požadavek do zavřeného socketu | hlavička `Connection: close` (`server/app.py`) – týká se i NINA |
+| Kamerový proces „se neotevřel do 60 s“ | souběh rychlých Connect/Disconnect (asynchronní vlákna doběhla po novém připojení); falešný timeout po běžném zavření | Connect/Disconnect v jedné frontě, `connect`/`disconnect` serializované, generace supervisoru, spawn + registrace pod zámkem; timeout jen pro nepřipravený proces |
+| LastExposureDuration/StartTime bez chyby před 1. expozicí | poslední snímek přežil odpojení | `connect` zahodí poslední snímek (nová relace) |
+| **StaleFrameError při Gain 2226 (kamera)** | **gain se kvantuje registrem IMX477**: 22,26 → 21,787 (kód 977); tolerance kontroly čerstvosti 0,5 % | `GainModel` (`code = int(1024 − 1024/g)`, `g = 1024/(1024 − code)`, max kód 978) v `modes/imx477.json`; kontrola porovnává s předpovězenou hodnotou (tolerance 0,1 %); simulátor kvantuje stejně |
+| (při ověřování) první snímek po otevření kamery má gain oříznutý na 16× | `camera_controls` před prvním `configure` hlásí 1–16 | povinný zahřívací snímek 1 ms při otevření (zároveň teplota) |
+
+### Kvantizace gainu (`tools/f3_gain_sweep.py`, `docs/f3/f3_gain_sweep.json`)
+
+426 bodů 1,00–22,25 po 0,05: **všechny přesně podle vzorce**. Skutečný gain je ≤ požadovaný, chyba pod 16× do 1,5 %, nad 16× větší kroky (16,0 / 16,25 / 16,52 … 21,33 / 21,79 / 22,26). Oprava F1: „gain se v metadatech vrací přesně“ platí jen pro hodnoty, které jsou přesně kódem registru (1, 2, 4, 8, 16 …).
+
+## Zbývá
+
+- [ ] Rozhodnout gain (číselná stupnice ×100 vs. seznam `Gains` – nabízí se seznam skutečných kroků registru, nebo ×100 s dokumentovanou kvantizací).
 - [ ] Ověřit, jak NINA / SharpCap používají BayerOffset u subframe s lichým StartX/StartY.
 - [ ] IPv6 discovery jen pokud to bude klient potřebovat (F5).

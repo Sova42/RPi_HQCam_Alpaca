@@ -39,26 +39,28 @@ Podrobně: `docs/F2_protokol.md`, data `docs/f2/`.
 - **Soak 1 000 expozic na RPi 4: 0 záměn, 0 chyb, 10 abortů, RSS stabilní, `/dev/shm` čisté** → F2 splněno.
 - Cyklus: 1 ms plný snímek 0,31 s, 1 s expozice 1,24 s; dekódování plného snímku 57 ms.
 
-### F3 – rozpracováno (server běží, chybí ConformU)
-Podrobně: `docs/F3_protokol.md`.
-- Závislost: `falcon==4.0.2` v `requirements.txt`, nainstalováno do `.venv` lokálně i na RPi (pip, bez sudo).
-- `server/`: `alpaca/common.py` (chyby, Params, transakční ID), `alpaca/camera.py` (`AscomCamera` – Camera V4), `alpaca/http.py` (Falcon routy), `jsonimage.py` (bloková JSON X-major), `discovery.py` (UDP 32227), `config.py` (TOML + UUID), `app.py`.
+### F3 – hotovo (ConformU bez chyb – simulátor i kamera)
+Podrobně: `docs/F3_protokol.md`, protokoly ConformU a data `docs/f3/`.
+- Závislost: `falcon==4.0.2` (`requirements.txt`), nainstalováno do `.venv` lokálně i na RPi (pip, bez sudo).
+- `server/`: `alpaca/common.py` (chyby, Params, transakční ID), `alpaca/camera.py` (`AscomCamera` – Camera V4, Connect/Disconnect v jedné frontě), `alpaca/http.py` (Falcon routy), `jsonimage.py` (bloková JSON X-major), `discovery.py` (UDP 32227), `config.py` (TOML + UUID), `app.py` (vláknový WSGI, `Connection: close`).
 - Start: `.venv/bin/python -m server.app [--backend sim|picam2] [--port 11111]`; příklad konfigurace `config.example.toml`.
-- Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery` (46, PC i RPi; lokálně `.venv/bin/python`).
-- Skutečná kamera po síti: connect 2 s, 1 s expozice → ImageReady 1,32 s, plný snímek JSON 49 MB za 1,6 s, discovery OK.
-- Gain **provizorně** `AnalogueGain × 100` (100–2226) – čeká na rozhodnutí.
-- **ConformU**: stažení `conformu.4.5.3.linux-arm64.tar.gz` (GitHub ASCOMInitiative/ConformU, vydání v4.5.3) do tohoto stroje zablokovalo oprávnění auto režimu. Možnosti: spustit ConformU na Windows PC proti `http://Pi4-HQCam.local:11111` (server se simulátorem: `--backend sim`), nebo povolit stažení/spuštění linux-arm64 verze zde.
+- Testy: `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery` (49, PC i RPi; lokálně `.venv/bin/python`).
+- **ConformU 4.5.3** (linux-arm64) v `/home/zdenek/_Claude/Alpaca_RPiHQCam/conformu-4.5.3/` (mimo git): `HOME=<tmp> ./conformu conformance http://<host>:<port>/api/v1/camera/0 -n log -r json` (a `alpacaprotocol`). Server se zastavuje přes `out/server.pid` – **nepoužívat `pkill -f`** (zabije i vlastní shell).
+- Výsledek: simulátor i kamera RPi 4 (USB gadget) – protokol i conformance 0 chyb, 0 problémů.
+- Nálezy opraveny: `Connection: close`, souběh Connect/Disconnect, nová relace bez starého snímku, **kvantizace gainu IMX477** (`GainModel` v `modes/imx477.json`, `tools/f3_gain_sweep.py`), zahřívací snímek (první snímek po otevření má gain oříznutý na 16×).
+- Gain **provizorně** `AnalogueGain × 100` (100–2226) – čeká na rozhodnutí; skutečný (kvantovaný) gain je ve `FrameRecord.gain`.
+- Výkon: plný snímek JSON 49 MB za 1,6 s (Python klient), v ConformU 6,4 s.
 
 ## Další postup
 
 ### F3 a dál
-9. F3 dokončit: ConformU proti simulátoru (`--backend sim`), opravit nálezy, pak proti kameře na RPi 4 (Ethernet); rozhodnout gain.
-10. F4: ImageBytes (hlavička V1, UInt16 přenosově, X-major), test shody JSON vs. ImageBytes; ověřit stahování v NINA **i SharpCap**.
+9. F4 (další krok): ImageBytes (hlavička V1, UInt16 přenosově, X-major), streamovaná serializace, test shody JSON vs. ImageBytes, ConformU znovu; rozhodnout gain.
+10. Ověřit stahování v NINA **i SharpCap** (Windows PC) – po F4; ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).
 11. F5: síť (WiFi klient/hotspot, USB gadget, discovery na `usb0`), synchronizace času (chrony z PC) – nutná pro `LastExposureStartTime`.
 12. F6: profil Zero W (512 MB) – packed RAW, méně bufferů, měření paměti; rozhodne, zda plný RAW na Zero W projde.
 
 ### Otevřené body
 - Ověřit geometrii ostatních režimů (2028×1520 binning atd.) – F7.
 - Otázky z Plan.md: povinní klienti (SharpCap + NINA potvrzeni), gain jako číselná stupnice vs. `Gains`, hotspot jako výchozí WiFi režim, licence/zveřejnění.
-- Zajistit ConformU na PC (Windows).
+- ConformU na Windows PC pro referenční řádek matice (linux-arm64 verze už běží na vývojovém stroji).
 - Pořídit / připojit Zero W + CSI redukci 22→15 pin.

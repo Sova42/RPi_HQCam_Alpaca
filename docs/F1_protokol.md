@@ -75,6 +75,7 @@ libcamera při identity kompenzuje montáž senzoru (`Rotation=180`).
 - Skutečná expozice se liší o kvantizaci řádku (do −0,6 ms do 10 s, −6,7 ms při 600 s) → `LastExposureDuration` vždy z metadat.
 - Pod minimem režimu (110 µs) libcamera **tiše zvýší** expozici → server musí minimum odmítnout nebo ohlásit, nikdy nepřijmout tiše (vrstva backend limitů).
 - Gain: `AnalogueGain` 1,0–22,26; nastavená hodnota se v metadatech vrací přesně.
+  **Oprava (F3, 9. 11.):** přesně jen pro kódy registru (1, 2, 8, 16 …); obecně se kvantuje `code = int(1024 − 1024/g)` → až −1,5 % pod 16×, viz `docs/F3_protokol.md`. První snímek po otevření kamery ořízne gain na 16×.
 
 ### Čerstvý snímek
 
