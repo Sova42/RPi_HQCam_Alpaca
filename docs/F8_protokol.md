@@ -1,6 +1,6 @@
 # F8 – Provozní vydání: protokol
 
-9. 11. 2026 · implementace hotová a ověřená jako uživatelská služba; **instalaci do systému (`sudo install.sh`) provede uživatel**
+9. 11. 2026 · **hotovo** – nainstalováno uživatelem (`install.sh`), služba ověřena ConformU; síťová část (`--with-network`) zatím nenainstalována
 
 ## Robustnost serveru
 
@@ -37,7 +37,23 @@ Dokumentace: `docs/INSTALL.md` (zapojení, instalace, první spuštění, síť,
 
 `python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes tests.test_timesync tests.test_config tests.test_settings tests.test_service` – 78.
 
+## Ověření nainstalované služby (RPi 4, 9. 11. 18:43, `/opt/rpihq-alpaca` = 63c5267)
+
+| Kontrola | Výsledek |
+| --- | --- |
+| `systemctl status` | active (running), Status „port 11111, profil pi4“, uživatel `rpihq` (video, render), config `/etc/rpihq-alpaca/config.toml` |
+| UUID | e3f62b13-… převzato z vývojové instance (klienti nemusí zařízení přidávat znovu) |
+| ConformU `alpacaprotocol` | **0 chyb, 0 problémů** |
+| ConformU `conformance` | **0 chyb, 0 problémů, 0 časových** – „passes ASCOM validation“; ImageArray 895 ms |
+| JSON = ImageBytes | režim 0 (4056×3040, 0,76 s) i 1 (2028×1520, 0,20 s), plný i výřez |
+| Abort pod sandboxem | 3 ms, CameraState 0, další expozice za 1,9 s |
+| Diagnostika | NTP, throttled 0x0, CPU 33 °C, RSS server 48 MB / kamera 72 MB |
+| Restarty / chyby v journalu / soubory v /dev/shm | 0 / 0 / 0 |
+
+Protokoly: `docs/f8/conformu_svc_*`.
+
 ## Zbývá
 
-- [ ] Uživatel: `sudo ~/rpihq-alpaca/install.sh --with-network` → `systemctl status rpihq-alpaca`, ConformU proti službě (sandbox `ProtectSystem=strict` ověří až skutečná instalace).
+- [x] Instalace a ConformU proti službě (sandbox `ProtectSystem=strict` v pořádku).
+- [ ] Síťová část: `sudo ~/rpihq-alpaca/install.sh --with-network` (nebo `sudo /opt/rpihq-alpaca/system/install-f5.sh`) – hotspot a nouzový timer zatím chybí.
 - [ ] Read-only FS vyzkoušet na kartě, kterou lze obnovit.
