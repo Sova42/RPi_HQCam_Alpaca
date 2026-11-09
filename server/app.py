@@ -13,7 +13,7 @@ import signal
 import socketserver
 import sys
 import threading
-from wsgiref.simple_server import WSGIRequestHandler, WSGIServer, make_server
+from wsgiref.simple_server import ServerHandler, WSGIRequestHandler, WSGIServer, make_server
 
 from camera.backend import PICAMERA2, SIM, BackendSpec
 from camera.worker import CameraWorker
@@ -33,9 +33,35 @@ class ThreadingWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
     allow_reuse_address = True
 
 
+class CloseServerHandler(ServerHandler):
+    """wsgiref zavírá spojení po každé odpovědi; řekne to klientovi hlavičkou.
+
+    Bez ``Connection: close`` si klient (.NET HttpClient v ConformU / NINA) spojení
+    ponechá v poolu a další požadavek pošle do zavřeného socketu.
+    """
+
+    def cleanup_headers(self):
+        super().cleanup_headers()
+        self.headers["Connection"] = "close"
+
+
 class QuietHandler(WSGIRequestHandler):
     def log_message(self, fmt, *args):
         log.debug("%s %s", self.address_string(), fmt % args)
+
+    def handle(self):
+        # kopie WSGIRequestHandler.handle s vlastním ServerHandlerem
+        self.raw_requestline = self.rfile.readline(65537)
+        if len(self.raw_requestline) > 65536:
+            self.requestline = self.request_version = self.command = ""
+            self.send_error(414)
+            return
+        if not self.parse_request():
+            return
+        handler = CloseServerHandler(self.rfile, self.wfile, self.get_stderr(), self.get_environ(),
+                                     multithread=True)
+        handler.request_handler = self
+        handler.run(self.server.get_app())
 
 
 def build(cfg: config_mod.Config):

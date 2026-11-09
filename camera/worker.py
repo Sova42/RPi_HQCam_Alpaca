@@ -245,25 +245,31 @@ class CameraWorker:
         self._closing = False
         self._need_spawn = False
         self._thread: threading.Thread | None = None
+        self._gen = 0
+        self._life = threading.Lock()
         self._wake_r, self._wake_w = mp.Pipe(duplex=False)
 
     # -------------------------------------------------- veřejné API
 
     def connect(self, wait: bool = True, timeout: float | None = None) -> None:
-        with self._cv:
-            if self._state != State.DISCONNECTED:
-                if wait:
-                    self._wait_connected(timeout)
-                return
-            _cleanup_stale_shm(self.dir)
-            self._state = State.CONNECTING
-            self._error = None
-            self._closing = False
-            self._crashes = 0
-            self._need_spawn = True
-            self._thread = threading.Thread(target=self._run, name="camera-supervisor", daemon=True)
-            self._thread.start()
-            if wait:
+        with self._life:   # connect/disconnect se nesmí překrývat
+            old = self._thread
+            if old is not None and old.is_alive() and self._closing:
+                old.join(15)   # dobíhající odpojení – jinak by běžely dva supervisory
+            with self._cv:
+                if self._state == State.DISCONNECTED:
+                    _cleanup_stale_shm(self.dir)
+                    self._state = State.CONNECTING
+                    self._error = None
+                    self._closing = False
+                    self._crashes = 0
+                    self._need_spawn = True
+                    self._gen += 1
+                    self._thread = threading.Thread(target=self._run, args=(self._gen,),
+                                                    name="camera-supervisor", daemon=True)
+                    self._thread.start()
+        if wait:
+            with self._cv:
                 self._wait_connected(timeout)
 
     def _wait_connected(self, timeout):
@@ -277,6 +283,10 @@ class CameraWorker:
             raise NotConnectedError(self._error or "kameru se nepodařilo otevřít")
 
     def disconnect(self, timeout: float = 10.0) -> None:
+        with self._life:
+            self._disconnect(timeout)
+
+    def _disconnect(self, timeout: float) -> None:
         with self._cv:
             if self._state == State.DISCONNECTED and self._thread is None:
                 return
@@ -305,6 +315,7 @@ class CameraWorker:
                 thread.join(5)
         with self._cv:
             self._thread = None
+            self._gen += 1     # případný opožděný supervisor skončí
             self._state = State.DISCONNECTED
             self._cv.notify_all()
 
@@ -351,6 +362,8 @@ class CameraWorker:
             self._current = None
             self._image_ready = False
             self._state = State.IDLE
+            log.info("abort snímku %s (odesláno=%s, proces %s)", req.frame_id if req else None, sent,
+                     proc.pid if proc else None)
             if sent and proc is not None:
                 self._killed.add(proc.pid)
                 self._child_ready = False
@@ -445,7 +458,13 @@ class CameraWorker:
         except (BrokenPipeError, OSError) as e:
             log.warning("odeslání expozice selhalo: %s", e)
 
-    def _spawn(self) -> None:
+    def _spawn_locked(self) -> None:
+        """(pod zámkem) spustí kamerový proces a hned ho zaregistruje.
+
+        Spuštění i registrace probíhají v jednom kroku se zámkem, aby souběžný
+        ``disconnect``/``abort`` nikdy neviděl proces, který už běží, ale ještě
+        není v ``self._proc`` (fork+exec trvá jednotky ms).
+        """
         parent, child = self.ctx.Pipe(duplex=True)
         proc = self.ctx.Process(target=_child_main, name="camera-process",
                                 args=(child, self.spec, self.dir, self.prefix,
@@ -453,37 +472,34 @@ class CameraWorker:
                                 daemon=True)
         proc.start()
         child.close()
-        with self._cv:
-            self._proc, self._conn = proc, parent
-            self._child_ready = False
-            self._spawn_at = time.monotonic()
+        self._proc, self._conn = proc, parent
+        self._child_ready = False
+        self._spawn_at = time.monotonic()
         log.info("kamerový proces %s spuštěn", proc.pid)
 
-    def _run(self) -> None:
+    def _run(self, gen: int) -> None:
         try:
             while True:
                 with self._cv:
-                    if self._need_spawn and not self._closing:
+                    if gen != self._gen:
+                        return
+                    if self._need_spawn and not self._closing and self._proc is None:
                         self._need_spawn = False
-                        do_spawn = True
-                    else:
-                        do_spawn = False
-                if do_spawn:
-                    try:
-                        self._spawn()
-                    except Exception as e:  # noqa: BLE001
-                        with self._cv:
+                        try:
+                            self._spawn_locked()
+                        except Exception as e:  # noqa: BLE001
                             self._error = f"spuštění kamerového procesu selhalo: {e}"
                             self._state = State.DISCONNECTED
                             self._cv.notify_all()
-                        return
+                            return
                 with self._cv:
                     proc, conn = self._proc, self._conn
                     if proc is None and (self._closing or self._state == State.DISCONNECTED):
                         self._state = State.DISCONNECTED
                         self._cv.notify_all()
                         return
-                    spawn_at = self._spawn_at if not self._child_ready else None
+                    # limit otevření jen pro proces, který se ještě nepřipravil (ne při zavírání)
+                    spawn_at = self._spawn_at if not self._child_ready and not self._closing else None
                 objs = [self._wake_r] + ([conn, proc.sentinel] if proc is not None else [])
                 ready = mpc.wait(objs, timeout=1.0)
                 if self._wake_r in ready:
@@ -501,6 +517,7 @@ class CameraWorker:
                     log.error("kamerový proces se neotevřel do %s s", self.ready_timeout)
                     with self._cv:
                         self._error = "otevření kamery vypršelo"
+                        self._spawn_at = float("inf")   # zalogovat a zabít jen jednou
                     proc.kill()
         except Exception:  # pragma: no cover – supervisor nesmí tiše zemřít
             log.exception("supervisor kamery selhal")
@@ -525,6 +542,8 @@ class CameraWorker:
                     _unlink_path(msg[3])
                 return
             if kind == "ready":
+                log.info("kamerový proces %s připraven", proc.pid)
+                self._spawn_at = None      # limit otevření už neplatí
                 self._info = msg[1]
                 self._child_ready = True
                 self._crashes = 0
@@ -565,6 +584,7 @@ class CameraWorker:
                 elif self._current is not None and self._current.frame_id == fid:
                     self._fail(f"{etype}: {text}")
             elif kind == "closed":
+                log.info("kamerový proces %s zavřel kameru", proc.pid)
                 self._child_ready = False
             self._cv.notify_all()
 
@@ -590,6 +610,7 @@ class CameraWorker:
                 return
             intentional = proc.pid in self._killed
             self._killed.discard(proc.pid)
+            log.info("kamerový proces %s skončil (kód %s, záměrně=%s)", proc.pid, proc.exitcode, intentional)
             if self._current is not None:
                 self._unlink(self._current.frame_id)
             try:

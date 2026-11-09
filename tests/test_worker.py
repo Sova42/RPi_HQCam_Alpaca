@@ -250,6 +250,28 @@ class WorkerFaultTest(unittest.TestCase):
         w.disconnect()
         self.assertEqual(shm_files(w), [])
 
+    def test_rapid_connect_disconnect(self):
+        # ConformU: Connect/Disconnect rychle za sebou, i souběžně (regrese: dva supervisory)
+        w = worker()
+        try:
+            for _ in range(5):
+                w.connect(wait=False)
+                w.disconnect()
+            threads = [threading.Thread(target=f) for f in (w.connect, w.disconnect, w.connect) * 3]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(60)
+            w.connect(timeout=30)
+            rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
+            self.assertIsNotNone(rec)
+            supervisors = [t for t in threading.enumerate() if t.name == "camera-supervisor"]
+            self.assertEqual(len(supervisors), 1)
+        finally:
+            w.disconnect()
+        self.assertEqual(shm_files(w), [])
+        self.assertEqual([t for t in threading.enumerate() if t.name == "camera-supervisor"], [])
+
     def test_user_limits(self):
         w = CameraWorker(sim(), allow_unverified=True,
                          user_limits={SMALL: LimitSet(Range(1000, 2_000_000), Range(1.0, 4.0))})

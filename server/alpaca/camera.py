@@ -14,7 +14,9 @@ Gain (provizorně, otevřená otázka Plan.md): číselný režim ``Gain = Analo
 from __future__ import annotations
 
 import math
+import queue
 import threading
+import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
@@ -65,8 +67,37 @@ class AscomCamera:
         self._num_x: int | None = None   # None = celý režim (doplní se po připojení)
         self._num_y: int | None = None
         self._gain = GAIN_SCALE
-        self._disconnecting = False
         self._last_duration_s: float | None = None
+        # Connect/Disconnect (asynchronní, Platform 7) se provádějí v jednom vlákně v pořadí
+        # příchodu – opakované a střídané volání tak nikdy neběží souběžně.
+        self._life_q: queue.Queue = queue.Queue()
+        self._life_pending = 0
+        self._life_thread = threading.Thread(target=self._life_loop, name="ascom-lifecycle", daemon=True)
+        self._life_thread.start()
+
+    def _life_loop(self):
+        while True:
+            op = self._life_q.get()
+            try:
+                if op == "connect":
+                    self.worker.connect(wait=True, timeout=120)
+                else:
+                    self.worker.disconnect()
+            except Exception as e:  # noqa: BLE001 – stav a chyba jsou ve snapshotu workeru
+                import logging
+                logging.getLogger("rpihq.alpaca").warning("%s selhalo: %s", op, e)
+            finally:
+                with self._lock:
+                    self._life_pending -= 1
+
+    def _life_submit(self, op: str) -> None:
+        with self._lock:
+            self._life_pending += 1
+        self._life_q.put(op)
+
+    def _life_busy(self) -> bool:
+        with self._lock:
+            return self._life_pending > 0
 
     # -------------------------------------------------- pomocné
 
@@ -145,33 +176,23 @@ class AscomCamera:
             self._disconnect_sync()
 
     def get_connecting(self, p):
-        return self._snap().state == State.CONNECTING or self._disconnecting
+        return self._snap().state == State.CONNECTING or self._life_busy()
 
     def put_connect(self, p):
-        if self._snap().connected:
-            return
-        try:
-            self.worker.connect(wait=False)
-        except NotConnectedError as e:
-            raise DriverError(str(e)) from None
+        self._life_submit("connect")
 
     def put_disconnect(self, p):
-        if self._snap().state == State.DISCONNECTED:
-            return
-        with self._lock:
-            if self._disconnecting:
-                return
-            self._disconnecting = True
+        self._life_submit("disconnect")
 
-        def run():
-            try:
-                self.worker.disconnect()
-            finally:
-                self._disconnecting = False
-
-        threading.Thread(target=run, name="ascom-disconnect", daemon=True).start()
+    def _wait_life_idle(self, timeout=150):
+        deadline = time.monotonic() + timeout
+        while self._life_busy():
+            if time.monotonic() > deadline:
+                raise DriverError("připojení / odpojení nedoběhlo včas")
+            time.sleep(0.01)
 
     def _connect_sync(self):
+        self._wait_life_idle()
         try:
             self.worker.connect(wait=True, timeout=120)
         except (NotConnectedError, TimeoutError) as e:
@@ -181,11 +202,8 @@ class AscomCamera:
                 self._mode_index = 0
 
     def _disconnect_sync(self):
-        self._disconnecting = True
-        try:
-            self.worker.disconnect()
-        finally:
-            self._disconnecting = False
+        self._wait_life_idle()
+        self.worker.disconnect()
 
     def get_devicestate(self, p):
         s = self._snap()
