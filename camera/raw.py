@@ -70,7 +70,7 @@ def unpack_csi2p(buf, width: int, height: int, bits: int, stride: int) -> np.nda
 
 
 def decode_into(out: np.ndarray, buf, *, width: int, height: int, stride: int, bits: int,
-                packed: bool, roi: Roi) -> np.ndarray:
+                packed: bool, roi: Roi, chunk_bytes: int = 1 << 20) -> np.ndarray:
     """Dekóduje ROI z RAW bufferu do ``out`` (uint16, tvar ``roi.shape``)."""
     roi.validate(width, height)
     if out.shape != roi.shape or out.dtype != np.uint16:
@@ -92,9 +92,12 @@ def decode_into(out: np.ndarray, buf, *, width: int, height: int, stride: int, b
         raise ValueError("stride < šířka packed řádku")
     gx0 = roi.x // px
     gx1 = -(-(roi.x + roi.width) // px)
-    part = unpack_csi2p_rows(rows, bits, gx0, gx1)
     off = roi.x - gx0 * px
-    out[...] = part[:, off: off + roi.width]
+    # po blocích řádků: dočasná pole jen ~chunk_bytes místo 3× celého snímku (F6: Zero, 512 MB)
+    step = max(1, chunk_bytes // max(1, (gx1 - gx0) * px * 2))
+    for y0 in range(0, roi.height, step):
+        part = unpack_csi2p_rows(rows[y0: y0 + step], bits, gx0, gx1)
+        out[y0: y0 + step] = part[:, off: off + roi.width]
     return out
 
 

@@ -115,8 +115,11 @@ class RawTest(unittest.TestCase):
             np.testing.assert_array_equal(unpack_csi2p(buf, self.w, self.h, bits, stride), img)
             for roi in (Roi.full(self.w, self.h), Roi(1, 2, 5, 3), Roi(3, 0, 10, 6), Roi(15, 5, 1, 1)):
                 out = np.empty(roi.shape, np.uint16)
-                decode_into(out, buf, width=self.w, height=self.h, stride=stride, bits=bits, packed=True, roi=roi)
-                np.testing.assert_array_equal(out, img[roi.y:roi.y + roi.height, roi.x:roi.x + roi.width])
+                for chunk in (1, 40, 1 << 20):   # i blok jednoho řádku
+                    out = np.empty(roi.shape, np.uint16)
+                    decode_into(out, buf, width=self.w, height=self.h, stride=stride, bits=bits, packed=True,
+                                roi=roi, chunk_bytes=chunk)
+                    np.testing.assert_array_equal(out, img[roi.y:roi.y + roi.height, roi.x:roi.x + roi.width])
 
     def test_8bit(self):
         img = np.arange(48, dtype=np.uint8).reshape(3, 16)
