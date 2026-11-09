@@ -12,6 +12,7 @@
 #  6. --with-network: system/install-f5.sh (hotspot, power-save, čas, polkit pro uživatele rpihq)
 # Idempotentní – opakované spuštění = aktualizace (konfigurace a stav zůstávají).
 set -euo pipefail
+trap 'echo "CHYBA: $(basename "$0") řádek $LINENO: $BASH_COMMAND (kód $?)" >&2' ERR
 case " $* " in *" -h "*|*" --help "*) sed -n '2,15p' "$0"; exit 0 ;; esac
 [ "$(id -u)" = 0 ] || { echo "spusťte přes sudo: sudo $0 $*"; exit 1; }
 SRC=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -101,7 +102,7 @@ systemctl --no-pager --lines=5 status $SVC || true
 
 if [ "$NET" = 1 ]; then
   echo "== 6. síť a čas"
-  RPIHQ_USER=rpihq "$DEST/system/install-f5.sh"
+  RPIHQ_USER=rpihq "$DEST/system/install-f5.sh" || { echo "síťová část selhala (viz CHYBA výše)"; exit 1; }
 fi
 IP=$(hostname -I | awk '{print $1}')
 echo

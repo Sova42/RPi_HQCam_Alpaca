@@ -7,6 +7,7 @@
 #  4. timesyncd: pool + hostitel USB gadgetu jako NTP
 #  5. polkit: uživatel serveru smí přepínat WiFi profily z /setup
 set -euo pipefail
+trap 'echo "CHYBA: $(basename "$0") řádek $LINENO: $BASH_COMMAND (kód $?)" >&2' ERR
 HERE=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 case " $* " in *" --with-network "*|*" -h "*|*" --help "*) ;; *)
   [ "$(id -u)" = 0 ] || { echo "spusťte přes sudo: sudo $0 $*"; exit 1; } ;; esac
@@ -27,7 +28,8 @@ done
 SSID="RPiHQ-$(hostname)"
 if [ -z "$PSK" ]; then
   PSK=$(nmcli -s -g 802-11-wireless-security.psk con show rpihq-hotspot 2>/dev/null || true)
-  [ -n "$PSK" ] || PSK=$(tr -dc 'a-km-np-zA-HJ-NP-Z2-9' < /dev/urandom | head -c 12)
+  # pozor: `tr < /dev/urandom | head` pod pipefail tiše ukončí skript (SIGPIPE, kód 141)
+  [ -n "$PSK" ] || PSK=$(python3 -c 'import secrets; a="abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"; print("".join(secrets.choice(a) for _ in range(12)))')
 fi
 [ ${#PSK} -ge 8 ] || { echo "heslo musí mít aspoň 8 znaků"; exit 1; }
 
