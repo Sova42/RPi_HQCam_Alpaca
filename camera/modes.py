@@ -1,0 +1,115 @@
+"""Deskriptory režimů senzoru (z ``modes/imx477.json``, F1) a Bayerova fáze.
+
+Všechny souřadnice jsou v pixelech režimu (po binningu senzoru), počátek vlevo
+nahoře, řádek = y, sloupec = x. Vzor Bayer je zapsán jako čtyři písmena v pořadí
+(0,0) (0,1) (1,0) (1,1), tj. ``BGGR`` = modrá v (x=0, y=0), červená v (x=1, y=1).
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from .limits import LimitSet, Range
+
+DEFAULT_MODES_PATH = Path(__file__).resolve().parent.parent / "modes" / "imx477.json"
+
+BAYER_PATTERNS = ("RGGB", "GRBG", "GBRG", "BGGR")
+
+
+def bayer_for_roi(pattern: str, x: int, y: int) -> str:
+    """Vzor Bayer výřezu začínajícího na (x, y) v souřadnicích režimu."""
+    if pattern not in BAYER_PATTERNS:
+        raise ValueError(f"neznámý vzor Bayer {pattern!r}")
+    grid = [[pattern[0], pattern[1]], [pattern[2], pattern[3]]]
+    return "".join(grid[(y + dy) % 2][(x + dx) % 2] for dy in (0, 1) for dx in (0, 1))
+
+
+def ascom_bayer_offsets(pattern: str) -> tuple[int, int]:
+    """(BayerOffsetX, BayerOffsetY) pro ASCOM ``SensorType=RGGB``: poloha červeného pixelu."""
+    i = pattern.index("R")
+    return i % 2, i // 2
+
+
+@dataclass(frozen=True)
+class RawFormat:
+    format: str          # např. SBGGR12 / SBGGR12_CSI2P
+    stride: int          # bajtů na řádek včetně paddingu
+    frame_size: int
+    packed: bool
+
+
+@dataclass(frozen=True)
+class ModeInfo:
+    id: str
+    width: int
+    height: int
+    bit_depth: int
+    max_adu: int
+    black_level: int
+    readout: str
+    sensor_crop: tuple[int, int, int, int]
+    bayer_pattern: str            # vzor celého snímku při výchozí orientaci (identity)
+    status: str                   # probed | verified
+    backend_limits: LimitSet      # limity, které hlásí libcamera / režim
+    verified_limits: LimitSet | None   # rozsah doložený měřením (F1); None = neověřeno
+    formats: dict = field(default_factory=dict, compare=False, hash=False)
+
+    @property
+    def verified(self) -> bool:
+        return self.status == "verified" and self.verified_limits is not None
+
+    def raw_format(self, packed: bool) -> RawFormat:
+        return self.formats["packed" if packed else "unpacked"]
+
+
+@dataclass(frozen=True)
+class SensorDescription:
+    sensor: str
+    pixel_size_um: tuple[float, float]
+    rotation: int
+    modes: tuple[ModeInfo, ...]
+    default_mode_id: str
+    source: str
+
+    def mode(self, mode_id: str) -> ModeInfo:
+        for m in self.modes:
+            if m.id == mode_id:
+                return m
+        raise KeyError(mode_id)
+
+    def filtered(self, include_probed: bool) -> "SensorDescription":
+        modes = tuple(m for m in self.modes if include_probed or m.verified)
+        return SensorDescription(self.sensor, self.pixel_size_um, self.rotation, modes,
+                                 self.default_mode_id, self.source)
+
+
+def load_sensor(path: str | Path | None = None) -> SensorDescription:
+    data = json.loads(Path(path or DEFAULT_MODES_PATH).read_text())
+    black12 = int(data["black_level_12bit"])
+    gain = data["controls"]["AnalogueGain"]
+    gain_range = Range(float(gain[0]), float(gain[1]))
+    modes = []
+    for m in data["modes"]:
+        bits = int(m["bit_depth"])
+        lo, hi = m["exposure_limits_us"]
+        backend = LimitSet(Range(int(lo), int(hi)), gain_range)
+        ver = m.get("verified_limits")
+        verified = None
+        if ver:
+            verified = LimitSet(Range(int(ver["exposure_us"][0]), int(ver["exposure_us"][1])),
+                                Range(float(ver["gain"][0]), float(ver["gain"][1])))
+        fmts = {k: RawFormat(v["format"], int(v["stride"]), int(v["frame_size"]), k == "packed")
+                for k, v in m["formats"].items()}
+        modes.append(ModeInfo(
+            id=m["id"], width=int(m["width"]), height=int(m["height"]), bit_depth=bits,
+            max_adu=int(m["max_adu"]), black_level=black12 >> (12 - bits), readout=m["readout"],
+            sensor_crop=tuple(m["sensor_crop"]), bayer_pattern=m["bayer_identity_transform"],
+            status=m["status"], backend_limits=backend, verified_limits=verified, formats=fmts))
+    props = data["camera_properties"]
+    cell = props.get("UnitCellSize", [1550, 1550])
+    default = data.get("default_mode", "4056x3040_12bit")
+    return SensorDescription(
+        sensor=data["sensor"], pixel_size_um=(cell[0] / 1000.0, cell[1] / 1000.0),
+        rotation=int(props.get("Rotation", 0)), modes=tuple(modes), default_mode_id=default,
+        source=str(path or DEFAULT_MODES_PATH))

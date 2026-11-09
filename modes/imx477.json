@@ -34,7 +34,7 @@
  "orientation": {
   "identity_transform_bayer": "BGGR",
   "hvflip_bayer": "RGGB",
-  "note": "Rotation=180: libcamera p\u0159i identity transform kompenzuje oto\u010den\u00ed senzoru; shodn\u00e9 s rpicam-still/DNG",
+  "note": "Rotation=180: libcamera při identity transform kompenzuje otočení senzoru; shodné s rpicam-still/DNG",
   "default_transform": "identity",
   "bayer_verified": "color test 2026-11-08 (red flat field)",
   "ascom": {
@@ -408,7 +408,18 @@
      "padding_bytes_per_row": 28
     }
    },
-   "status": "verified"
+   "status": "verified",
+   "verified_limits": {
+    "exposure_us": [
+     110,
+     600000000
+    ],
+    "gain": [
+     1.0,
+     22.2608699798584
+    ],
+    "source": "F1 2026-11-08: expozice 110 µs – 600 s (f1_exp_*.jsonl), gain v metadatech přesně"
+   }
   },
   {
    "id": "1332x990_8bit",
@@ -585,5 +596,6 @@
    },
    "status": "probed"
   }
- ]
+ ],
+ "default_mode": "4056x3040_12bit"
 }
