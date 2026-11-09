@@ -7,11 +7,14 @@ import socket
 
 import falcon
 
+from server import imagebytes
 from server.jsonimage import imagearray_json_response
 
 from .camera import AscomCamera, ImagePayload
-from .common import (AlpacaError, BadRequest, DriverError, Params, envelope, send_bad_request,
-                     send_json)
+from .common import (AlpacaError, BadRequest, DriverError, Params, envelope, next_server_transaction_id,
+                     send_bad_request, send_json)
+
+IMAGE_MEMBERS = ("imagearray", "imagearrayvariant")
 
 log = logging.getLogger("rpihq.alpaca")
 
@@ -52,6 +55,8 @@ class DeviceResource:
             return send_bad_request(resp, f"neznámé číslo zařízení {devnum!r}")
         if member != member.lower():
             return send_bad_request(resp, f"člen {member!r} musí být malými písmeny")
+        binary = (req.method == "GET" and member in IMAGE_MEMBERS
+                  and imagebytes.accepts_imagebytes(req.get_header("Accept")))
         try:
             value, found = self.device.dispatch(req.method, member, params)
             if not found:
@@ -59,10 +64,19 @@ class DeviceResource:
         except BadRequest as e:
             return send_bad_request(resp, str(e))
         except AlpacaError as e:
+            # chyby vždy jako JSON, i když klient přijímá ImageBytes – viz server/imagebytes.py
             return send_json(resp, envelope(ctid, e, **({"Value": None} if req.method == "GET" else {})))
         except Exception as e:  # noqa: BLE001
             log.exception("chyba v %s %s", req.method, member)
             return send_json(resp, envelope(ctid, DriverError(f"{type(e).__name__}: {e}")))
+        if isinstance(value, ImagePayload) and binary:
+            length, stream = imagebytes.image_response(value.frame.pixels, ctid, next_server_transaction_id(),
+                                                       self.block_bytes)
+            resp.status = falcon.HTTP_200
+            resp.content_type = imagebytes.MIME
+            resp.content_length = length
+            resp.stream = stream
+            return
         if isinstance(value, ImagePayload):
             tail = envelope(ctid)
             length, stream = imagearray_json_response(value.frame.pixels, tail, self.block_bytes)
