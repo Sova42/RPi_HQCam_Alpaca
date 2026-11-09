@@ -8,12 +8,12 @@ který HTTP vrstva serializuje po blocích.
 Konzervativní příznaky (Plan.md): CanStopExposure=False, CanAbortExposure=True
 (ověřeno F1/F2), offset ani chlazení nepodporovány, binning jen 1×1 se SW ROI.
 
-Gain (provizorně, otevřená otázka Plan.md): číselný režim ``Gain = AnalogueGain × 100``
-(100 = 1,0×, 2226 = 22,26×), ``Gains`` → NotImplemented.
+Gain (rozhodnutí 9. 11. 2026): režim seznamu – ``Gains`` = skutečné kroky registru
+IMX477 (``modes/imx477.json`` → ``gain_steps``), ``Gain`` = index; GainMin/GainMax
+→ NotImplemented. Každá položka je přesně hodnota, kterou senzor nastaví.
 """
 from __future__ import annotations
 
-import math
 import queue
 import threading
 import time
@@ -29,7 +29,6 @@ from .common import (ActionNotImplemented, AlpacaError, DriverError, InvalidOper
                      NotConnected, NotImplementedAlpaca, Params)
 
 INTERFACE_VERSION = 4
-GAIN_SCALE = 100            # Gain (Int16) = AnalogueGain × GAIN_SCALE
 SENSOR_TYPE_RGGB = 2
 
 # ASCOM CameraStates
@@ -66,7 +65,7 @@ class AscomCamera:
         self._start_y = 0
         self._num_x: int | None = None   # None = celý režim (doplní se po připojení)
         self._num_y: int | None = None
-        self._gain = GAIN_SCALE
+        self._gain_index = 0
         self._last_duration_s: float | None = None
         # Connect/Disconnect (asynchronní, Platform 7) se provádějí v jednom vlákně v pořadí
         # příchodu – opakované a střídané volání tak nikdy neběží souběžně.
@@ -374,7 +373,10 @@ class AscomCamera:
                                f"přesahuje {mode.width}×{mode.height}")
         if self._snap().state in BUSY:
             raise InvalidOperation("expozice už probíhá")
-        self.worker.start_exposure(exposure_us, self._gain / GAIN_SCALE, mode_id=mode.id,
+        gains = self._gains()
+        if not 0 <= self._gain_index < len(gains):
+            raise InvalidValue(f"Gain {self._gain_index} mimo 0–{len(gains) - 1}")
+        self.worker.start_exposure(exposure_us, gains[self._gain_index], mode_id=mode.id,
                                    roi=Roi(sx, sy, nx, ny), light=light)
         self._last_duration_s = duration
 
@@ -442,28 +444,28 @@ class AscomCamera:
 
     # -------------------------------------------------- gain / offset
 
-    def _gain_range(self):
+    def _gains(self) -> tuple[float, ...]:
         g = self._limits().gain
-        return math.ceil(round(g.lo * GAIN_SCALE, 6)), math.floor(round(g.hi * GAIN_SCALE, 6))
+        return self._snap().info.sensor.gain_steps(g.lo, g.hi)
 
     def get_gain(self, p):
-        return self._gain
+        return self._gain_index
 
     def put_gain(self, p):
         v = p.int("Gain")
-        lo, hi = self._gain_range()
-        if not lo <= v <= hi:
-            raise InvalidValue(f"Gain {v} mimo {lo}–{hi}")
-        self._gain = v
+        n = len(self._gains())
+        if not 0 <= v < n:
+            raise InvalidValue(f"Gain {v} mimo index 0–{n - 1} (viz Gains)")
+        self._gain_index = v
 
     def get_gainmin(self, p):
-        return self._gain_range()[0]
+        raise NotImplementedAlpaca("GainMin (gain je v režimu seznamu Gains)")
 
     def get_gainmax(self, p):
-        return self._gain_range()[1]
+        raise NotImplementedAlpaca("GainMax (gain je v režimu seznamu Gains)")
 
     def get_gains(self, p):
-        raise NotImplementedAlpaca("Gains (gain je v číselném režimu GainMin–GainMax)")
+        return [f"{g:.2f}x" for g in self._gains()]
 
     def get_offset(self, p):
         raise NotImplementedAlpaca("Offset")
@@ -522,4 +524,4 @@ class AscomCamera:
         raise NotImplementedAlpaca("FullWellCapacity (neměřeno)")
 
 
-__all__ = ["AscomCamera", "ImagePayload", "fits_time", "GAIN_SCALE", "AlpacaError"]
+__all__ = ["AscomCamera", "ImagePayload", "fits_time", "AlpacaError"]

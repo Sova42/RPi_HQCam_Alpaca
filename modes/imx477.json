@@ -605,5 +605,30 @@
   "formula": "code = int(base - base/gain), gain_actual = base/(base - code)",
   "verified": "F3 2026-11-09: tools/f3_gain_sweep.py 1,0–22,25 po 0,05 (426 bodů) – shoda se vzorcem ve všech bodech",
   "note": "první snímek po otevření kamery (před prvním configure) ořízne gain na 16,0 → backend dělá zahřívací snímek"
+ },
+ "gain_steps": {
+  "targets": [
+   1,
+   1.25,
+   1.5,
+   1.75,
+   2,
+   2.5,
+   3,
+   3.5,
+   4,
+   5,
+   6,
+   7,
+   8,
+   10,
+   12,
+   14,
+   16,
+   18,
+   20,
+   22.2608699798584
+  ],
+  "note": "ASCOM Gains: každý cíl se převede na nejbližší nižší kód registru (GainModel); položka = skutečný gain. Rozhodnutí uživatele 9. 11. 2026: gain jako seznam Gains."
  }
 }

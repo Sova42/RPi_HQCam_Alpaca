@@ -152,7 +152,12 @@ class AlpacaTest(unittest.TestCase):
         self.assertEqual((v("maxbinx"), v("maxbiny"), v("binx"), v("biny")), (1, 1, 1, 1))
         self.assertEqual(v("sensorname"), "IMX477")
         self.assertEqual((v("exposuremin"), v("exposuremax")), (0.00011, 600.0))
-        self.assertEqual((v("gainmin"), v("gainmax")), (100, 2226))
+        gains = v("gains")
+        self.assertEqual(gains[0], "1.00x")
+        self.assertEqual(gains[-1], "22.26x")
+        self.assertIn("16.00x", gains)
+        self.assertEqual(len(gains), 20)
+        self.assertEqual(v("gain"), 0)
         self.assertTrue(v("canabortexposure"))
         for flag in ("canstopexposure", "canasymmetricbin", "canfastreadout", "cangetcoolerpower",
                      "canpulseguide", "cansetccdtemperature", "hasshutter"):
@@ -160,7 +165,7 @@ class AlpacaTest(unittest.TestCase):
         self.assertEqual(v("readoutmodes"), ["4056x3040 RAW12"])
         self.assertEqual(v("supportedactions"), [])
         self.assertEqual(v("ccdtemperature"), 23.0)
-        for m in ("gains", "offset", "offsetmin", "offsetmax", "offsets", "cooleron", "coolerpower",
+        for m in ("gainmin", "gainmax", "offset", "offsetmin", "offsetmax", "offsets", "cooleron", "coolerpower",
                   "heatsinktemperature", "setccdtemperature", "fastreadout", "ispulseguiding",
                   "electronsperadu", "fullwellcapacity", "subexposureduration"):
             self.err(self.get(m), 0x400)
@@ -170,11 +175,11 @@ class AlpacaTest(unittest.TestCase):
 
     def test_invalid_values(self):
         self.err(self.put("binx", BinX=2), 0x401)
-        self.err(self.put("gain", Gain=99), 0x401)
-        self.err(self.put("gain", Gain=2227), 0x401)
-        self.ok(self.put("gain", Gain=2226))
-        self.assertEqual(self.value("gain"), 2226)
-        self.ok(self.put("gain", Gain=100))
+        self.err(self.put("gain", Gain=-1), 0x401)
+        self.err(self.put("gain", Gain=20), 0x401)
+        self.ok(self.put("gain", Gain=19))
+        self.assertEqual(self.value("gain"), 19)
+        self.ok(self.put("gain", Gain=0))
         self.err(self.put("readoutmode", ReadoutMode=1), 0x401)
         self.err(self.put("startexposure", Duration=-1, Light="true"), 0x401)
         self.err(self.put("startexposure", Duration=0.0001, Light="true"), 0x401)   # < 110 µs
@@ -202,7 +207,7 @@ class AlpacaTest(unittest.TestCase):
         self.ok(self.put("starty", StartY=6))
         self.ok(self.put("numx", NumX=7))
         self.ok(self.put("numy", NumY=5))
-        self.ok(self.put("gain", Gain=250))
+        self.ok(self.put("gain", Gain=5))      # 2.50x → skutečně 1024/410
         try:
             self.ok(self.put("startexposure", Duration=0.2, Light="false"))
             self.err(self.put("startexposure", Duration=0.2, Light="true"), 0x40B)
@@ -221,8 +226,8 @@ class AlpacaTest(unittest.TestCase):
             arr = np.array(d["Value"])
             self.assertEqual(arr.shape, (7, 5))   # X-major: [x][y]
             rec = self.worker.snapshot().last_frame
-            self.assertEqual(rec.requested_gain, 2.5)
-            self.assertAlmostEqual(rec.gain, 1024 / 410, places=6)   # kvantizace IMX477
+            self.assertAlmostEqual(rec.requested_gain, 1024 / 410, places=9)   # položka Gains = kód registru
+            self.assertEqual(rec.gain, rec.requested_gain)
             self.assertFalse(rec.light)
             np.testing.assert_array_equal(arr.T, rec.pixels)
             np.testing.assert_array_equal(arr.T, synth_image(rec_mode(self.worker), Roi(11, 6, 7, 5),
@@ -237,7 +242,7 @@ class AlpacaTest(unittest.TestCase):
             self.assertIn("TimeStamp", names)
         finally:
             for k, v in (("startx", "StartX=0"), ("starty", "StartY=0"), ("numx", "NumX=4056"),
-                         ("numy", "NumY=3040"), ("gain", "Gain=100")):
+                         ("numy", "NumY=3040"), ("gain", "Gain=0")):
                 self.client.simulate_put(BASE + k, body=v, headers=FORM)
 
     def test_full_frame_json(self):

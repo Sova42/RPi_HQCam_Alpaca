@@ -6,6 +6,7 @@ nahoře, řádek = y, sloupec = x. Vzor Bayer je zapsán jako čtyři písmena v
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -85,6 +86,16 @@ class SensorDescription:
     default_mode_id: str
     source: str
     gain_model: GainModel = GainModel()
+    gain_targets: tuple[float, ...] = ()
+
+    def gain_steps(self, lo: float, hi: float) -> tuple[float, ...]:
+        """Skutečné (kvantované) hodnoty gainu pro ASCOM ``Gains`` v rozsahu lo–hi, bez duplicit."""
+        out = []
+        for t in self.gain_targets or (1.0,):
+            g = self.gain_model.quantize(t)
+            if lo - 1e-9 <= g <= hi + 1e-9 and (not out or abs(g - out[-1]) > 1e-9):
+                out.append(g)
+        return tuple(out)
 
     def mode(self, mode_id: str) -> ModeInfo:
         for m in self.modes:
@@ -94,8 +105,7 @@ class SensorDescription:
 
     def filtered(self, include_probed: bool) -> "SensorDescription":
         modes = tuple(m for m in self.modes if include_probed or m.verified)
-        return SensorDescription(self.sensor, self.pixel_size_um, self.rotation, modes,
-                                 self.default_mode_id, self.source, self.gain_model)
+        return dataclasses.replace(self, modes=modes)
 
 
 def load_sensor(path: str | Path | None = None) -> SensorDescription:
@@ -128,4 +138,5 @@ def load_sensor(path: str | Path | None = None) -> SensorDescription:
     return SensorDescription(
         sensor=data["sensor"], pixel_size_um=(cell[0] / 1000.0, cell[1] / 1000.0),
         rotation=int(props.get("Rotation", 0)), modes=tuple(modes), default_mode_id=default,
-        source=str(path or DEFAULT_MODES_PATH), gain_model=gain_model)
+        source=str(path or DEFAULT_MODES_PATH), gain_model=gain_model,
+        gain_targets=tuple(float(t) for t in (data.get("gain_steps") or {}).get("targets", ())))
