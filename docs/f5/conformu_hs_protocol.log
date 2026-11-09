@@ -1,0 +1,37 @@
+19:07:57.684 Check Alpaca Protocol - Conform Universal 4.5.3 (Build 56334.33d9e18) 
+19:07:57.687                                     
+19:07:57.687 Test Camera device:  - 10.43.0.1:11111 through URL: http://10.43.0.1:11111 
+19:07:57.687                                     
+19:07:57.700 OK messages are suppressed, they can be enabled through the Alpaca and COM settings page. 
+19:07:57.700                                     
+19:07:57.700 Connecting to device...             
+19:08:00.007                                     
+19:08:00.007 Successfully connected to device, disconnecting in order to test that connection using a different PUT parameter order is successful... 
+19:08:00.483                                     
+19:08:00.483 Successfully disconnected from device, re-connecting using re-ordered PUT parameters... 
+19:08:00.483                                     
+19:08:01.982 Successfully connected to device using re-ordered PUT parameters, testing device... 
+19:08:01.982                                     
+19:08:02.002 Device exposes interface version 4  
+19:08:11.857 PUT StartExposure                   INFO     Parameters Duration and Light (Good casing with extra parameter) - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error:
+19:08:14.441 PUT StartExposure                   INFO     Bad ClientTransactionID casing - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error:
+19:08:14.456 PUT StartExposure                   INFO     ClientID is empty - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error:
+19:08:14.486 PUT StartExposure                   INFO     ClientTransactionID is empty - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error:
+19:09:40.682                                     
+19:09:40.688 Successfully disconnected from device. 
+19:09:40.688                                     
+19:09:40.688 Found 0 errors, 0 issues and 4 information messages. 
+19:09:40.688                                     
+19:09:40.688 Information Message Summary         
+19:09:40.688 PUT StartExposure ==> Parameters Duration and Light (Good casing with extra parameter) - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error: 
+  Response: Device returned a InvalidOperationException error (0x0000040B) for client transaction: 67890, server transaction: 569. Error message: expozice už probíhá
+ 
+19:09:40.688 PUT StartExposure ==> Bad ClientTransactionID casing - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error: 
+  Response: Device returned a InvalidOperationException error (0x0000040B) for client transaction: 0, server transaction: 580. Error message: expozice už probíhá
+ 
+19:09:40.688 PUT StartExposure ==> ClientID is empty - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error: 
+  Response: Device returned a InvalidOperationException error (0x0000040B) for client transaction: 67890, server transaction: 582. Error message: expozice už probíhá
+ 
+19:09:40.689 PUT StartExposure ==> ClientTransactionID is empty - Received HTTP status 200 (OK) as expected but the device reported an ASCOM error: 
+  Response: Device returned a InvalidOperationException error (0x0000040B) for client transaction: 0, server transaction: 583. Error message: expozice už probíhá
+ 

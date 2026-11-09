@@ -96,6 +96,13 @@ Podrobně: `docs/F8_protokol.md`, uživatelská dokumentace `docs/INSTALL.md`.
 - Aktualizace kódu na RPi: `git push rpi main` a pak `sudo ~/rpihq-alpaca/install.sh` (instaluje HEAD do /opt a restartuje službu).
 - Pozor: po instalaci služby drží port 11111 a kameru služba – pro vývojové testy ji zastavit (`sudo systemctl stop rpihq-alpaca`) nebo použít jiný port.
 
+### F5 – hotspot ověřen (9. 11. večer)
+- Síťová část nainstalována (2. pokus po opravě SIGPIPE v install-f5.sh, commit 7f6bc1c); nouzový timer sám zapnul hotspot `RPiHQ-Pi4-HQCam` (10.43.0.1).
+- Přes hotspot (klient Pi 400 wlan0): discovery OK, ConformU 0/0, ImageBytes 3,6–5,4 MB/s (plný snímek ~5 s), hodiny +10 ms, zátěž 10 min 98 snímků bez chyb.
+- **Nález: podpětí** s aktivním hotspotem při napájení z USB Pi 400 (0x50005, 2× 4–6 s) – bez WiFi 60 min 0x0. → samostatný zdroj pro WiFi.
+- Lokální profil `RPiHQ-Pi4-HQCam` na Pi 400 **ponechat** (uživatel 9. 11.), po testech jen `nmcli con down RPiHQ-Pi4-HQCam`. Testy přes hotspot: `--host 10.43.0.1`, ConformU `RPI_HOST=10.43.0.1 $CLAUDE_JOB_DIR/tmp/cu/run_cu.sh … rpi`.
+- Zbývá WiFi klient: uživatel `sudo nmcli con up netplan-wlan0-Sirius` na RPi.
+
 ## Další postup
 
 ### Další kroky

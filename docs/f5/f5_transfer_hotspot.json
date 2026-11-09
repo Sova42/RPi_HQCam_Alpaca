@@ -1,0 +1,235 @@
+{
+ "args": {
+  "host": "10.43.0.1",
+  "port": 11111,
+  "exp": 0.001,
+  "repeat": 3,
+  "roi": "full,3:5:641:479",
+  "readout_mode": 0
+ },
+ "runs": [
+  {
+   "roi": [
+    0,
+    0,
+    4056,
+    3040
+   ],
+   "i": 0,
+   "ready_s": 2.344,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 21,
+    "ServerTransactionID": 856,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 4056,
+    "Dimension2": 3040,
+    "Dimension3": 0
+   },
+   "shape": [
+    3040,
+    4056
+   ],
+   "identical": true,
+   "imagebytes_mb": 24.66,
+   "imagebytes_s": 4.535,
+   "imagebytes_mb_s": 5.4,
+   "json_mb": 49.33,
+   "json_download_s": 10.078,
+   "json_total_s": 14.911,
+   "mean": 256.36,
+   "max": 275
+  },
+  {
+   "roi": [
+    0,
+    0,
+    4056,
+    3040
+   ],
+   "i": 1,
+   "ready_s": 4.34,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 33,
+    "ServerTransactionID": 868,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 4056,
+    "Dimension2": 3040,
+    "Dimension3": 0
+   },
+   "shape": [
+    3040,
+    4056
+   ],
+   "identical": true,
+   "imagebytes_mb": 24.66,
+   "imagebytes_s": 6.832,
+   "imagebytes_mb_s": 3.6,
+   "json_mb": 49.33,
+   "json_download_s": 9.611,
+   "json_total_s": 14.597,
+   "mean": 256.36,
+   "max": 278
+  },
+  {
+   "roi": [
+    0,
+    0,
+    4056,
+    3040
+   ],
+   "i": 2,
+   "ready_s": 4.401,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 47,
+    "ServerTransactionID": 882,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 4056,
+    "Dimension2": 3040,
+    "Dimension3": 0
+   },
+   "shape": [
+    3040,
+    4056
+   ],
+   "identical": true,
+   "imagebytes_mb": 24.66,
+   "imagebytes_s": 5.162,
+   "imagebytes_mb_s": 4.8,
+   "json_mb": 49.33,
+   "json_download_s": 8.591,
+   "json_total_s": 13.588,
+   "mean": 256.36,
+   "max": 275
+  },
+  {
+   "roi": [
+    3,
+    5,
+    641,
+    479
+   ],
+   "i": 0,
+   "ready_s": 4.983,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 84,
+    "ServerTransactionID": 919,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 641,
+    "Dimension2": 479,
+    "Dimension3": 0
+   },
+   "shape": [
+    479,
+    641
+   ],
+   "identical": true,
+   "imagebytes_mb": 0.61,
+   "imagebytes_s": 0.168,
+   "imagebytes_mb_s": 3.7,
+   "json_mb": 1.23,
+   "json_download_s": 0.315,
+   "json_total_s": 0.768,
+   "mean": 256.32,
+   "max": 265
+  },
+  {
+   "roi": [
+    3,
+    5,
+    641,
+    479
+   ],
+   "i": 1,
+   "ready_s": 5.037,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 118,
+    "ServerTransactionID": 953,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 641,
+    "Dimension2": 479,
+    "Dimension3": 0
+   },
+   "shape": [
+    479,
+    641
+   ],
+   "identical": true,
+   "imagebytes_mb": 0.61,
+   "imagebytes_s": 0.114,
+   "imagebytes_mb_s": 5.4,
+   "json_mb": 1.23,
+   "json_download_s": 0.304,
+   "json_total_s": 0.463,
+   "mean": 256.31,
+   "max": 267
+  },
+  {
+   "roi": [
+    3,
+    5,
+    641,
+    479
+   ],
+   "i": 2,
+   "ready_s": 0.302,
+   "imagebytes_content_type": "application/imagebytes",
+   "header": {
+    "MetadataVersion": 1,
+    "ErrorNumber": 0,
+    "ClientTransactionID": 132,
+    "ServerTransactionID": 967,
+    "DataStart": 44,
+    "ImageElementType": 2,
+    "TransmissionElementType": 8,
+    "Rank": 2,
+    "Dimension1": 641,
+    "Dimension2": 479,
+    "Dimension3": 0
+   },
+   "shape": [
+    479,
+    641
+   ],
+   "identical": true,
+   "imagebytes_mb": 0.61,
+   "imagebytes_s": 0.338,
+   "imagebytes_mb_s": 1.8,
+   "json_mb": 1.23,
+   "json_download_s": 0.212,
+   "json_total_s": 0.323,
+   "mean": 256.3,
+   "max": 266
+  }
+ ],
+ "all_identical": true
+}

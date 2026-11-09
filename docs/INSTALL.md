@@ -7,7 +7,7 @@ ConformU) ho vidí jako běžnou Alpaca kameru a stahuje nezpracovaný RAW Bayer
 
 | Deska | Kabel kamery | Napájení | Poznámka |
 | --- | --- | --- | --- |
-| RPi 4 | standardní 15pinový CSI | USB-C 5 V / 3 A; přes USB gadget z PC ověřeno 60 min bez podpětí (Pi 400 jako hostitel) | referenční deska |
+| RPi 4 | standardní 15pinový CSI | USB-C 5 V / 3 A; přes USB gadget z PC ověřeno 60 min bez podpětí **jen bez WiFi** – s aktivním hotspotem občasné podpětí → pro WiFi/hotspot samostatný zdroj | referenční deska |
 | Zero 2 W / Zero W | redukce **22 → 15 pin** | micro USB (PWR), data přes port USB | profil `zero2` / `zero`, zatím neověřeno |
 
 - Kabel zasunout kontakty správně (RPi 4: kontakty k HDMI), zajistit západku.
@@ -103,7 +103,8 @@ Alpaca discovery (UDP 32227) odpovídá na všech rozhraních; jinak zadejte ru�
 | Expozice skončí chybou „nedorazil“ | zaseknutá libcamera – server kameru sám restartoval; opakuje-li se, kabel/napájení |
 | `/setup` hlásí under_voltage | slabý zdroj nebo USB port PC – jiný zdroj, kratší kabel, napájení přes GPIO |
 | Špatný DATE-OBS | `/setup` → Čas; synchronizovat z PC |
-| Pomalé stahování přes WiFi | `install-f5.sh` vypíná power-save; 2,4 GHz (Zero) je pomalejší |
+| Pomalé stahování přes WiFi | hotspot 2,4 GHz: plný snímek ~5 s (3,6–5,4 MB/s); `install-f5.sh` vypíná power-save |
+| Po zapnutí hotspotu se RPi nevrací ke známé WiFi | v režimu AP NM neskenuje – `/setup` → WiFi → Připojit, nebo `sudo nmcli con up <profil>` |
 | Služba se restartuje dokola | `journalctl -u rpihq-alpaca` – watchdog („HTTP smyčka neodpovídá“) nebo pád kamery |
 | Diagnostika | `http://<host>:11111/api/rpihq/diagnostics` (JSON), ASCOM Action `rpi.get_diagnostics` |
 

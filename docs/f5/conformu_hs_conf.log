@@ -1,0 +1,243 @@
+19:09:41.404 ASCOM Universal Device Conformance Checker Version 4.5.3.56334, Build time: Fri 23 October 2026 16:49:09          
+19:09:41.406                                              
+19:09:41.406 Operating system is Debian GNU/Linux 13 (trixie), Processor is ARM 64bit, Application is 64bit.          
+19:09:41.406                                              
+19:09:41.407 Alpaca device:  (10.43.0.1:11111 Camera/0)          
+19:09:41.407                                              
+19:09:41.408 CreateDevice                        INFO     Creating Alpaca device: IP address: 10.43.0.1, IP Port: 11111, Alpaca device number: 0
+19:09:41.431 CreateDevice                        INFO     Alpaca device created OK
+19:09:42.433 CreateDevice                        INFO     Successfully created driver
+19:09:42.691 CreateDevice                        OK       Found a valid interface version: 4
+19:09:42.691 CreateDevice                        OK       Driver instance created successfully
+19:09:42.691                                              
+19:09:42.691 Connect to device                            
+19:09:44.801 Connected                           OK       Connected to device successfully using Connected = True
+19:09:45.824 Connected                           OK       Disconnected from device successfully using Connected = False
+19:09:49.401 Connect                             OK       Connected to device successfully using Connect()
+19:09:49.401                                              
+19:09:49.403 Common Driver Methods                        
+19:09:49.404 InterfaceVersion                    OK       4
+19:09:49.416 Connected                           OK       True
+19:09:49.430 Description                         OK       Raspberry Pi HQ Camera (IMX477), RAW Bayer 12 bit, Alpaca Camera V4
+19:09:49.435 DriverInfo                          OK       rpihq-alpaca – ASCOM Alpaca server pro RPi HQ kameru (Picamera2/libcamera)
+19:09:49.441 DriverVersion                       OK       0.3.0
+19:09:49.447 Name                                OK       RPi HQ Camera
+19:09:49.447                                              
+19:09:49.461 SupportedActions                    OK       Found action: rpi.get_capabilities
+19:09:49.483 SupportedActions                    OK       Found action: rpi.get_sensor_modes
+19:09:49.483 SupportedActions                    OK       Found action: rpi.get_last_frame_metadata
+19:09:49.483 SupportedActions                    OK       Found action: rpi.get_diagnostics
+19:09:49.483 SupportedActions                    OK       Found action: rpi.get_time
+19:09:49.483 SupportedActions                    OK       Found action: rpi.set_time
+19:09:49.483 SupportedActions                    OK       Found action: rpi.clear_time
+19:09:49.483 SupportedActions                    OK       Found action: rpi.apply_profile
+19:09:49.484                                              
+19:09:49.484 Action                              INFO     Conform cannot test the Action method
+19:09:49.484                                              
+19:09:49.515 DeviceState                         OK       Received 5 operational state properties.
+19:09:49.516 DeviceState                         OK         CameraState = Idle
+19:09:49.516 DeviceState                         OK         ImageReady = False
+19:09:49.517 DeviceState                         OK         CCDTemperature = 22
+19:09:49.517 DeviceState                         OK         PercentCompleted = 0
+19:09:49.517 DeviceState                         OK         TimeStamp = 09/11/2026 18:09:49
+19:09:49.529 DeviceState                         INFO     Operational property CoolerPower was not included in the DeviceState response.
+19:09:49.529 DeviceState                         INFO     Operational property HeatSinkTemperature was not included in the DeviceState response.
+19:09:49.529 DeviceState                         INFO     Operational property IsPulseGuiding was not included in the DeviceState response.
+19:09:49.529                                              
+19:09:49.529 Can Properties                               
+19:09:49.539 CanAbortExposure                    OK       True
+19:09:49.543 CanAsymmetricBin                    OK       False
+19:09:49.549 CanGetCoolerPower                   OK       False
+19:09:49.555 CanPulseGuide                       OK       False
+19:09:49.564 CanSetCCDTemperature                OK       False
+19:09:49.571 CanStopExposure                     OK       False
+19:09:49.576 CanFastReadout                      OK       False
+19:09:49.576                                              
+19:09:49.576 Pre-run Checks                               
+19:09:49.576                                              
+19:09:49.576 Last Tests                                   
+19:09:49.614 LastExposureDuration                OK       LastExposureDuration returned an error before an exposure was made: zatím nebyla pořízena žádná expozice
+19:09:49.619 LastExposureStartTime               OK       LastExposureStartTime returned an error before an exposure was made: zatím nebyla pořízena žádná expozice
+19:09:49.620                                              
+19:09:49.620 Properties                                   
+19:09:49.626 MaxBinX                             OK       1
+19:09:49.632 MaxBinY                             OK       1
+19:09:49.639 BinX Read                           OK       1
+19:09:49.644 BinY Read                           OK       1
+19:09:49.651 BinX Write                          OK       Received error on setting BinX to 0: binning 0 není podporován (jen 1)
+19:09:49.658 BinX Write                          OK       Received error on setting BinX to 2: binning 2 není podporován (jen 1)
+19:09:49.666 BinY Write                          OK       Received error on setting BinY to 0: binning 0 není podporován (jen 1)
+19:09:49.671 BinY Write                          OK       Received error on setting BinY to 2: binning 2 není podporován (jen 1)
+19:09:49.682 BinXY Write                         OK       Successfully set symmetric XY binning: 1 x 1
+19:09:49.703 CameraState                         OK       Idle
+19:09:49.709 CameraXSize                         OK       4056
+19:09:49.715 CameraYSize                         OK       3040
+19:09:49.727 CCDTemperature                      OK       22
+19:09:49.736 CoolerOn Read                       OK       Optional member returned a NotImplementedException error.
+19:09:49.749 CoolerOn Read                       OK       Optional member returned a NotImplementedException error.
+19:09:49.757 CoolerPower                         OK       Optional member returned a NotImplementedException error.
+19:09:49.770 ElectronsPerADU                     OK       Optional member returned a NotImplementedException error.
+19:09:49.778 FullWellCapacity                    OK       Optional member returned a NotImplementedException error.
+19:09:49.787 HasShutter                          OK       False
+19:09:49.794 HeatSinkTemperature                 OK       Optional member returned a NotImplementedException error.
+19:09:49.803 ImageReady                          OK       False
+19:09:49.834 ImageArray                          OK       Received error when ImageReady is false: žádný snímek není připraven
+19:09:49.853 ImageArrayVariant                   OK       Received error when ImageReady is false: žádný snímek není připraven
+19:09:49.872 IsPulseGuiding                      OK       Optional member returned a NotImplementedException error.
+19:09:49.881 MaxADU                              OK       4095
+19:09:49.887 NumX Read                           OK       4056
+19:09:49.898 NumX write                          OK       Successfully wrote 2028
+19:09:49.904 NumY Read                           OK       3040
+19:09:49.914 NumY write                          OK       Successfully wrote 1520
+19:09:49.928 PixelSizeX                          OK       1.55
+19:09:49.934 PixelSizeY                          OK       1.55
+19:09:49.939 SetCCDTemperature Read              OK       Optional member returned a NotImplementedException error.
+19:09:49.946 SetCCDTemperature Write             OK       Optional member returned a NotImplementedException error.
+19:09:49.952 StartX Read                         OK       0
+19:09:49.958 StartX write                        OK       Successfully wrote 2028
+19:09:49.965 StartY Read                         OK       0
+19:09:49.973 StartY write                        OK       Successfully wrote 1520
+19:09:49.979 SensorType Read                     OK       RGGB
+19:09:49.988 BayerOffsetX Read                   OK       1
+19:09:49.995 BayerOffsetY Read                   OK       1
+19:09:50.000 ExposureMax Read                    OK       600
+19:09:50.007 ExposureMin Read                    OK       0.00011
+19:09:50.007 ExposureMin                         OK       ExposureMin is less than or equal to ExposureMax
+19:09:50.012 ExposureResolution Read             OK       1E-06
+19:09:50.012 ExposureResolution                  OK       ExposureResolution is less than or equal to ExposureMax
+19:09:50.018 FastReadout Read                    OK       Optional member returned a NotImplementedException error.
+19:09:50.029 FastReadout Write                   OK       Optional member returned a NotImplementedException error.
+19:09:50.042 GainMin Read                        OK       Optional member returned a NotImplementedException error.
+19:09:50.054 GainMax Read                        OK       Optional member returned a NotImplementedException error.
+19:09:50.069 Gains Read                          OK       1.00x
+19:09:50.069 Gains Read                          OK       1.25x
+19:09:50.069 Gains Read                          OK       1.50x
+19:09:50.069 Gains Read                          OK       1.75x
+19:09:50.069 Gains Read                          OK       2.00x
+19:09:50.069 Gains Read                          OK       2.50x
+19:09:50.070 Gains Read                          OK       2.99x
+19:09:50.070 Gains Read                          OK       3.49x
+19:09:50.070 Gains Read                          OK       4.00x
+19:09:50.070 Gains Read                          OK       5.00x
+19:09:50.070 Gains Read                          OK       5.99x
+19:09:50.070 Gains Read                          OK       6.97x
+19:09:50.070 Gains Read                          OK       8.00x
+19:09:50.070 Gains Read                          OK       9.94x
+19:09:50.070 Gains Read                          OK       11.91x
+19:09:50.070 Gains Read                          OK       13.84x
+19:09:50.071 Gains Read                          OK       16.00x
+19:09:50.071 Gains Read                          OK       17.96x
+19:09:50.071 Gains Read                          OK       19.69x
+19:09:50.071 Gains Read                          OK       22.26x
+19:09:50.078 Gain Read                           OK       0 1.00x
+19:09:50.078 Gain Read                           OK       Gain and Gains can be read while GainMin and GainMax returned errors - the driver is in "Gain Index" mode.
+19:09:50.087 PercentCompleted Read               OK       0
+19:09:50.096 ReadoutModes Read                   OK       4056x3040 RAW12
+19:09:50.096 ReadoutModes Read                   OK       2028x1520 RAW12 (bin 2x2)
+19:09:50.104 ReadoutMode Read                    OK       0
+19:09:50.105 ReadoutMode Index                   OK       ReadReadoutMode is within the bounds of the ReadoutModes ArrayList
+19:09:50.105 ReadoutMode Index                   INFO     Current value: 4056x3040 RAW12
+19:09:50.115 SensorName Read                     OK       IMX477
+19:09:50.123 OffsetMin Read                      OK       Optional member returned a NotImplementedException error.
+19:09:50.133 OffsetMax Read                      OK       Optional member returned a NotImplementedException error.
+19:09:50.143 Offsets Read                        OK       Optional member returned a NotImplementedException error.
+19:09:50.153 Offset Read                         OK       Optional member returned a NotImplementedException error.
+19:09:50.154 Offset Read                         OK       All four offset properties return errors - the driver is in "Offset Not Implemented" mode.
+19:09:50.162 Offset Write                        OK       PropertyNotImplemented error is expected and a NotImplementedException error was generated as expected
+19:09:50.171 SubExposureDuration                 OK       Optional member returned a NotImplementedException error.
+19:09:53.460 SubExposureDuration write           OK       Optional member returned a NotImplementedException error.
+19:09:53.461                                              
+19:09:53.461 Methods                                      
+19:09:53.482 AbortExposure                       OK       No error returned when camera is already idle
+19:09:53.492 PulseGuide                          OK       CanPulseGuide is false and an error was returned when calling the method: PulseGuide není implementováno
+19:09:53.511 StopExposure                        OK       CanStopExposure is false and an error was returned: StopExposure není implementováno
+19:09:53.512                                              
+19:09:53.512 Taking full frame image 1 x 1 bin (4056 x 3040) - 12.3 MPix          
+19:09:53.595 StartExposure                       OK       Completed successfully.
+19:09:59.409 ImageReady                          OK       ImageReady is True after a successful exposure of 2 seconds.
+19:09:59.421 LastExposureDuration                OK       Last exposure duration is: 1.999 seconds
+19:09:59.439 LastExposureStartTime               OK       LastExposureStartTime is correct to within 2 seconds: 2026-11-09T18:09:54.159 UTC
+19:09:59.448 CameraState                         OK       The camera returned the camera state as Camera.Idle after exposure completed.
+19:10:04.730 ImageArray                          OK       Successfully read 32 bit integer array (1 plane) 4056 x 3040 pixels in 5273ms.
+19:10:13.196 ImageArrayVariant                   OK       Successfully read variant array (1 plane) with System.Int32 elements 4056 x 3040 pixels in 8450ms.
+19:10:14.228                                              
+19:10:14.228 StartExposure error cases                    
+19:10:14.341 Reject Negative Duration            OK       Received error: Duration -1.0 je záporná
+19:10:14.413 Reject Bad XSize (bin 1 x 1)        OK       Received error: subframe StartX=0 StartY=0 NumX=4057 NumY=3040 přesahuje 4056×3040
+19:10:14.491 Reject Bad YSize (bin 1 x 1)        OK       Received error: subframe StartX=0 StartY=0 NumX=4056 NumY=3041 přesahuje 4056×3040
+19:10:15.446 Reject Bad XStart (bin 1 x 1)       OK       Received error: subframe StartX=4057 StartY=0 NumX=4056 NumY=3040 přesahuje 4056×3040
+19:10:15.526 Reject Bad YStart (bin 1 x 1)       OK       Received error: subframe StartX=0 StartY=3041 NumX=4056 NumY=3040 přesahuje 4056×3040
+19:10:15.526                                              
+19:10:15.526 Post-run Checks                              
+19:10:15.604                                              
+19:10:15.604 Disconnect from device                       
+19:10:16.657 Disconnect                          OK       Disconnected from device successfully using Disconnect()
+19:10:16.658                                              
+19:10:16.658 Conformance test has finished                
+19:10:16.658                                              
+19:10:16.658 Congratulations, no errors, warnings or issues found: your driver passes ASCOM validation!!          
+19:10:16.658                                     
+19:10:16.658 Timing Summary                               See Help for further information.
+19:10:16.658 Timing Summary                               FAST target response time: 0.1 seconds, (configuration and state reporting members).
+19:10:16.658 Timing Summary                               STANDARD target response time: 1.0 second, (property write and asynchronous initiators).
+19:10:16.658 Timing Summary                               EXTENDED target response time: 600.0 seconds, (synchronous methods, ImageArray and ImageArrayVariant).
+19:10:16.658 Timing Summary                               Conform is configured to report both good and bad timing outcomes.
+19:10:16.658                                              
+19:10:16.658 Connect                                      At 19:09:45.833 Connect                  0.009 seconds. ✓ (STANDARD)
+19:10:16.658 InterfaceVersion                             At 19:09:49.404 InterfaceVersion         0.000 seconds. ✓ (FAST)
+19:10:16.658 Connected                                    At 19:09:49.416 Connected                0.012 seconds. ✓ (FAST)
+19:10:16.658 Description                                  At 19:09:49.429 Description              0.012 seconds. ✓ (FAST)
+19:10:16.658 DriverInfo                                   At 19:09:49.435 DriverInfo               0.005 seconds. ✓ (FAST)
+19:10:16.658 DriverVersion                                At 19:09:49.441 DriverVersion            0.005 seconds. ✓ (FAST)
+19:10:16.658 Name                                         At 19:09:49.447 Name                     0.005 seconds. ✓ (FAST)
+19:10:16.659 SupportedActions                             At 19:09:49.461 SupportedActions         0.014 seconds. ✓ (FAST)
+19:10:16.659 DeviceState                                  At 19:09:49.515 DeviceState              0.031 seconds. ✓ (FAST)
+19:10:16.659 CanAbortExposure                             At 19:09:49.538 CanAbortExposure         0.009 seconds. ✓ (FAST)
+19:10:16.659 CanAsymmetricBin                             At 19:09:49.543 CanAsymmetricBin         0.005 seconds. ✓ (FAST)
+19:10:16.659 CanGetCoolerPower                            At 19:09:49.549 CanGetCoolerPower        0.005 seconds. ✓ (FAST)
+19:10:16.659 CanPulseGuide                                At 19:09:49.555 CanPulseGuide            0.005 seconds. ✓ (FAST)
+19:10:16.659 CanSetCCDTemperature                         At 19:09:49.564 CanSetCCDTemperature     0.009 seconds. ✓ (FAST)
+19:10:16.659 CanStopExposure                              At 19:09:49.570 CanStopExposure          0.006 seconds. ✓ (FAST)
+19:10:16.659 CanFastReadout                               At 19:09:49.576 CanFastReadout           0.005 seconds. ✓ (FAST)
+19:10:16.659 MaxBinX                                      At 19:09:49.626 MaxBinX                  0.005 seconds. ✓ (FAST)
+19:10:16.659 MaxBinY                                      At 19:09:49.632 MaxBinY                  0.005 seconds. ✓ (FAST)
+19:10:16.659 BinX Read                                    At 19:09:49.639 BinX Read                0.007 seconds. ✓ (FAST)
+19:10:16.659 BinY Read                                    At 19:09:49.644 BinY Read                0.005 seconds. ✓ (FAST)
+19:10:16.659 BinX Write                                   At 19:09:49.677 BinX Write               0.006 seconds. ✓ (STANDARD)
+19:10:16.659 BinY Write                                   At 19:09:49.682 BinY Write               0.005 seconds. ✓ (STANDARD)
+19:10:16.659 CameraState                                  At 19:09:49.703 CameraState              0.009 seconds. ✓ (FAST)
+19:10:16.659 CameraXSize                                  At 19:09:49.709 CameraXSize              0.006 seconds. ✓ (FAST)
+19:10:16.659 CameraYSize                                  At 19:09:49.715 CameraYSize              0.005 seconds. ✓ (FAST)
+19:10:16.659 CCDTemperature                               At 19:09:49.727 CCDTemperature           0.012 seconds. ✓ (FAST)
+19:10:16.659 HasShutter                                   At 19:09:49.787 HasShutter               0.008 seconds. ✓ (FAST)
+19:10:16.659 ImageReady                                   At 19:09:49.802 ImageReady               0.008 seconds. ✓ (FAST)
+19:10:16.659 MaxADU                                       At 19:09:49.881 MaxADU                   0.009 seconds. ✓ (FAST)
+19:10:16.659 NumX Read                                    At 19:09:49.887 NumX Read                0.006 seconds. ✓ (FAST)
+19:10:16.659 NumX write                                   At 19:09:49.897 NumX write               0.010 seconds. ✓ (STANDARD)
+19:10:16.659 NumY Read                                    At 19:09:49.904 NumY Read                0.006 seconds. ✓ (FAST)
+19:10:16.659 NumY write                                   At 19:09:49.914 NumY write               0.010 seconds. ✓ (STANDARD)
+19:10:16.659 PixelSizeX                                   At 19:09:49.928 PixelSizeX               0.014 seconds. ✓ (FAST)
+19:10:16.659 PixelSizeY                                   At 19:09:49.934 PixelSizeY               0.006 seconds. ✓ (FAST)
+19:10:16.659 StartX Read                                  At 19:09:49.951 StartX Read              0.005 seconds. ✓ (FAST)
+19:10:16.659 StartX write                                 At 19:09:49.958 StartX write             0.006 seconds. ✓ (STANDARD)
+19:10:16.660 StartY Read                                  At 19:09:49.965 StartY Read              0.007 seconds. ✓ (FAST)
+19:10:16.660 StartY write                                 At 19:09:49.973 StartY write             0.008 seconds. ✓ (STANDARD)
+19:10:16.660 SensorType                                   At 19:09:49.979 SensorType               0.006 seconds. ✓ (FAST)
+19:10:16.660 BayerOffsetX Read                            At 19:09:49.987 BayerOffsetX Read        0.008 seconds. ✓ (FAST)
+19:10:16.660 BayerOffsetY Read                            At 19:09:49.994 BayerOffsetY Read        0.007 seconds. ✓ (FAST)
+19:10:16.660 ExposureMax Read                             At 19:09:50.000 ExposureMax Read         0.006 seconds. ✓ (FAST)
+19:10:16.660 ExposureMin Read                             At 19:09:50.006 ExposureMin Read         0.006 seconds. ✓ (FAST)
+19:10:16.660 ExposureResolution Read                      At 19:09:50.012 ExposureResolution Read  0.005 seconds. ✓ (FAST)
+19:10:16.660 GainMax                                      At 19:09:50.068 GainMax                  0.013 seconds. ✓ (FAST)
+19:10:16.660 GainMax                                      At 19:09:50.078 GainMax                  0.007 seconds. ✓ (FAST)
+19:10:16.660 PercentCompleted                             At 19:09:50.087 PercentCompleted         0.008 seconds. ✓ (FAST)
+19:10:16.660 ReadoutModes                                 At 19:09:50.096 ReadoutModes             0.009 seconds. ✓ (FAST)
+19:10:16.660 ReadoutMode Read                             At 19:09:50.104 ReadoutMode Read         0.008 seconds. ✓ (FAST)
+19:10:16.660 SensorName Read                              At 19:09:50.114 SensorName Read          0.009 seconds. ✓ (FAST)
+19:10:16.660 AbortExposure                                At 19:09:53.482 AbortExposure            0.010 seconds. ✓ (STANDARD)
+19:10:16.660 StartExposure                                At 19:09:53.595 StartExposure            0.011 seconds. ✓ (STANDARD)
+19:10:16.660 ImageArray                                   At 19:10:04.730 ImageArray               5.274 seconds. ✓ (EXTENDED)
+19:10:16.660 ImageArrayVariant                            At 19:10:13.195 ImageArrayVariant        8.450 seconds. ✓ (EXTENDED)
+19:10:16.660 Disconnect                                   At 19:10:15.628 Disconnect               0.010 seconds. ✓ (STANDARD)
+19:10:16.660                                              
+19:10:16.660 Congratulations, all members returned within their target response times!!          

@@ -1,6 +1,6 @@
 # F5 – Síť, USB gadget, čas: protokol
 
-9. 11. 2026 · RPi 4 přes USB gadget ověřeno; **WiFi (klient/hotspot) a instalace systémové konfigurace čekají na uživatele** (vyžadují `sudo` s heslem)
+9. 11. 2026 · USB gadget a **hotspot ověřeny** (systémová konfigurace nainstalována uživatelem); WiFi klient čeká; **nález: podpětí při hotspotu napájeném z USB**
 
 Data: `docs/f5/`.
 
@@ -64,10 +64,36 @@ Nepřetržitě: expozice 1 s plný snímek → stažení přes ImageBytes (24,7 
 3. Nouzový hotspot: `rpihq-wifi-fallback.timer` (60 s po startu, pak à 2 min) – když `wlan0` není připojené ke známé síti, zapne hotspot. Zpět na klienta ručně (`nmcli con down rpihq-hotspot`) – v F7 přes `/setup`.
 4. timesyncd drop-in (viz Čas).
 
+## Instalace síťové části (uživatel, `sudo ~/rpihq-alpaca/install.sh --with-network`)
+
+- První pokus skončil tiše po „== 6. síť a čas“: `tr < /dev/urandom | head -c 12` pod `set -o pipefail` → SIGPIPE (141) → `set -e`. Opraveno (heslo přes `python3 secrets`, `trap ERR` v obou skriptech), ověřeno během nanečisto (`unshare -r`, podvržené nmcli/systemctl), commit 7f6bc1c.
+- Druhý pokus: hotspot `RPiHQ-Pi4-HQCam` (AP, kanál 6, 10.43.0.1/24), power-save 2 na všech WiFi profilech, timesyncd drop-in, polkit pro `rpihq`.
+- **Nouzový hotspot zafungoval sám**: síť „Sirius“ nebyla pro RPi dostupná → `rpihq-wifi-fallback.service` 18:58:29 zapnul hotspot.
+
+## Hotspot – klient Pi 400 (wlan0 10.43.0.144)
+
+| Test | Výsledek |
+| --- | --- |
+| Discovery 10.43.0.255 i 255.255.255.255 | `{"AlpacaPort": 11111}` z 10.43.0.1 |
+| ConformU `alpacaprotocol` / `conformance` | **0 / 0** a **0 chyb, 0 problémů** („passes ASCOM validation“); ImageArray 5,3 s |
+| ImageBytes plný snímek (24,7 MB, 3×) | 4,5 / 6,8 / 5,2 s = **3,6–5,4 MB/s** (2,4 GHz, kanál 6) |
+| JSON plný snímek | 8,6–10,1 s |
+| JSON = ImageBytes | bit po bitu (plný i výřez 641×479 na (3, 5)) |
+| Hodiny PC − RPi | +10 ms ± 2 ms (RTT 4,4 ms); start expozice 78–96 ms po StartExposure |
+| Zátěž 10 min (`f5_load.py`) | 98 snímků, 0 chyb, 5,7 MB/s, RSS a CMA beze změny, CPU max 36 °C |
+| **Napájení** | **podpětí**: `get_throttled` 0x50005 → 0x50000; kernel „Undervoltage detected“ 19:15:45 (142 s zátěže) a 19:40:10 (hotspot bez zátěže), vždy 4–6 s |
+
+**Nález – napájení:** RPi 4 napájené z USB portu Pi 400 (USB gadget) vydrží 60 min plné zátěže **bez WiFi** (0x0), ale **s aktivním hotspotem** (vysílač AP) občas krátce klesne napětí. Snímky ani přenos to neovlivnilo, ale je to riziko pádu / poškození SD karty. → Pro hotspot / WiFi v terénu používat **samostatný zdroj 5 V / 3 A** (USB-C) nebo napájení přes GPIO; přes USB gadget z PC jen bez WiFi (nebo `nmcli con down rpihq-hotspot`). Doplněno do `docs/INSTALL.md`.
+
+Pozor na chování nouzového hotspotu: když je hotspot aktivní, RPi se ke známé síti samo **nevrátí** (NM v režimu AP neskenuje) – přepnutí přes `/setup` → WiFi nebo `nmcli con up <profil>`.
+
 ## Zbývá do „hotovo“
 
-- [ ] Uživatel: `sudo system/install-f5.sh` na RPi.
-- [ ] WiFi klient (síť observatoře) a hotspot: ConformU + NINA, propustnost ImageBytes (`tools/f4_transfer.py`, `tools/f5_load.py --minutes 10`).
+- [x] Instalace síťové části (`install.sh --with-network`).
+- [x] Hotspot: ConformU, propustnost, zátěž 10 min.
+- [ ] WiFi klient (síť „Sirius“): `sudo nmcli con up netplan-wlan0-Sirius` na RPi, pak stejné testy.
+- [ ] Napájení: zopakovat zátěž s hotspotem na samostatném zdroji 5 V / 3 A.
+- [ ] NINA přes WiFi (Windows).
 - [ ] Zero 2 W: totéž přes WiFi i USB gadget (F6).
 - [ ] Ovladače USB gadgetu na Windows / macOS (zde ověřeno jen s Linux hostitelem).
 - [ ] Bez NTP v terénu: ověřit tlačítko synchronizace v `/setup` z Windows prohlížeče.

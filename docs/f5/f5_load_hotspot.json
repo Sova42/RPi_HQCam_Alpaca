@@ -1,0 +1,49 @@
+{
+ "args": {
+  "host": "10.43.0.1",
+  "port": 11111,
+  "minutes": 10.0,
+  "exp": 1.0,
+  "log": "docs/f5/f5_load_hotspot.jsonl"
+ },
+ "frames": 98,
+ "errors": [],
+ "throttle_flags_seen": [
+  "throttled",
+  "throttled_occurred",
+  "under_voltage",
+  "under_voltage_occurred"
+ ],
+ "imagebytes_mb_s": 5.7,
+ "cpu_temperature_c": {
+  "first": 31.641,
+  "last": 35.05,
+  "min": 31.154,
+  "max": 36.024
+ },
+ "sensor_temperature_c": {
+  "first": 22.0,
+  "last": 25.0,
+  "min": 22.0,
+  "max": 25.0
+ },
+ "rss_server_kb": {
+  "first": 72488,
+  "last": 72488,
+  "min": 72484,
+  "max": 72488
+ },
+ "rss_camera_kb": {
+  "first": 71968,
+  "last": 72004,
+  "min": 71968,
+  "max": 72004
+ },
+ "cma_free_kb": {
+  "first": 462748,
+  "last": 462748,
+  "min": 462748,
+  "max": 462748
+ },
+ "ok": false
+}
