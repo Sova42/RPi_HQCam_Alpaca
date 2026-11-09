@@ -17,11 +17,12 @@ ssh zdenek@Pi4-HQCam.local 'cd rpihq-alpaca && .venv/bin/python tools/env_check.
 Nová deska: `sudo apt install python3-picamera2 python3-numpy git` (na Zero s `--no-install-recommends`),
 pak `python3 -m venv --system-site-packages .venv`.
 
-## Server (F3)
+## Server (F3, F4)
 
 ```sh
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m server.app --backend sim     # simulátor (i na PC)
 .venv/bin/python -m server.app                   # kamera, http://<host>:11111/setup
-.venv/bin/python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery
+.venv/bin/python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes
+.venv/bin/python tools/f4_transfer.py --host Pi4-HQCam.local   # z PC: JSON vs ImageBytes
 ```
