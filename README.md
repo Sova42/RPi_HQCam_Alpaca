@@ -2,6 +2,8 @@
 
 ASCOM Alpaca Camera V4 server pro Raspberry Pi HQ kameru (IMX477). Plán vývoje: [docs/Plan.md](docs/Plan.md).
 
+**Instalace a provoz: [docs/INSTALL.md](docs/INSTALL.md)** – `sudo ~/rpihq-alpaca/install.sh [--with-network]`.
+
 ## Vývojové prostředí
 
 - Repozitář žije přímo na RPi v `~/rpihq-alpaca` (`receive.denyCurrentBranch=updateInstead`),
@@ -23,6 +25,6 @@ pak `python3 -m venv --system-site-packages .venv`.
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m server.app --backend sim     # simulátor (i na PC)
 .venv/bin/python -m server.app                   # kamera, http://<host>:11111/setup
-.venv/bin/python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes
+.venv/bin/python -m unittest tests.test_core tests.test_worker tests.test_alpaca tests.test_discovery tests.test_imagebytes tests.test_timesync tests.test_config tests.test_settings tests.test_service
 .venv/bin/python tools/f4_transfer.py --host Pi4-HQCam.local   # z PC: JSON vs ImageBytes
 ```

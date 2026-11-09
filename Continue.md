@@ -1,4 +1,4 @@
-# Pokračování práce – stav k 9. 11. 2026 (F7 hotovo; F4–F6 čekají na uživatele / HW)
+# Pokračování práce – stav k 9. 11. 2026 (F8 implementováno; čeká instalace `sudo` a klienti na Windows)
 
 ## Prostředí
 
@@ -83,14 +83,26 @@ Podrobně: `docs/F7_protokol.md`, data `docs/f7/`.
 - ConformU (simulátor i kamera, 2 režimy): 0 chyb. Testy: 74 (`... tests.test_config tests.test_settings`).
 - Test na Zero 2 W uživatel odložil (9. 11.).
 
+### F8 – implementace hotová, instalaci provede uživatel
+Podrobně: `docs/F8_protokol.md`, uživatelská dokumentace `docs/INSTALL.md`.
+- `install.sh` (sudo, odkudkoli: `sudo ~/rpihq-alpaca/install.sh [--with-network] [--uninstall]`): uživatel `rpihq`, `/opt/rpihq-alpaca`, venv, `/etc/rpihq-alpaca/{config.toml,uuid}` (převezme dev UUID), služba, journald 64 MB.
+- `system/rpihq-alpaca.service`: Type=notify, WatchdogSec=30, Restart=on-failure, RestartForceExitStatus=75, KillMode=mixed, sandbox.
+- Server: watchdog zaseknuté expozice (+60 s), `server/sdnotify.py`, max. 16 souběžných požadavků, `rpi.apply_profile` (restart kódem 75), `RPIHQ_STATE_DIR`.
+- Ověřeno jako **uživatelská služba** na RPi: READY, watchdog drží, apply_profile → restart, SIGSTOP → restart watchdogem, čistý stop.
+- `system/readonly.sh` (overlayfs), `docs/INSTALL.md` (zapojení, instalace, síť, čas, klienti, darky/biasy, problémy).
+- Testy: 78 (`... tests.test_settings tests.test_service`).
+- Uživatel 9. 11.: `sudo system/install-f5.sh` hlásil „command not found“ → spouštěl mimo repozitář; správně `sudo ~/rpihq-alpaca/system/install-f5.sh` (nebo `install.sh --with-network`).
+- Pozor: po instalaci služby drží port 11111 a kameru služba – pro vývojové testy ji zastavit (`sudo systemctl stop rpihq-alpaca`) nebo použít jiný port.
+
 ## Další postup
 
 ### Další kroky
 9. Uživatel: NINA **i SharpCap** na Windows PC (ImageBytes, Gains, expozice) → uzavře F4 / milník M2.
-10. Uživatel: `sudo system/install-f5.sh` na RPi; pak WiFi klient + hotspot: ConformU, NINA, `tools/f4_transfer.py`, `tools/f5_load.py --minutes 10`.
+10. WiFi klient + hotspot po instalaci (bod 13): ConformU, NINA, `tools/f4_transfer.py`, `tools/f5_load.py --minutes 10`.
 11. Deska Zero 2 W (+ CSI 22→15): instalace, `tools/f6_memory.py --profile zero2`, ConformU přes WiFi/USB, 8 h `tools/f5_load.py --minutes 480`.
 12. F7 hotovo; volitelně ověřit ořezové režimy (2028×1080, 4056×2160, 1332×990) stejnou metodou.
-13. F8 (další krok, bez HW): systemd služba pod vlastním uživatelem, restart při pádu, omezené logování a rotace, watchdog, instalační skript (balíčky, venv, služba, UUID, gadget, síť), volitelný read-only FS, dokumentace (zapojení, první spuštění, darky/biasy, řešení problémů); pak `rpi.apply_profile`.
+13. Uživatel: `sudo ~/rpihq-alpaca/install.sh --with-network`; pak ConformU proti službě a WiFi testy.
+14. F9 (akceptace): testovací matice, noční snímání s NINA, vydání v1.0 s protokolem ConformU a verzemi.
 
 ### Otevřené body
 - Ověřit geometrii ostatních režimů (2028×1520 binning atd.) – F7.
