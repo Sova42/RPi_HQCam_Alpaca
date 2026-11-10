@@ -30,6 +30,10 @@ def _password_command() -> str:
     return "echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin"
 
 
+DEVICE_TYPE = "camera"
+DEVICE_NUMBER = 0
+
+
 def _begin(req, resp):
     """Načte parametry a transakční ID; při chybě protokolu odpoví 400 a vrátí None."""
     try:
