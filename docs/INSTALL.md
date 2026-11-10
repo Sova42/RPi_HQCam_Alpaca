@@ -47,9 +47,10 @@ Prohlížeč: `http://<hostname>.local:11111/setup` – stav, adresy, čas, nap�
 Heslo pro webové nastavení (bez něj je jen pro čtení):
 
 ```sh
-echo 'moje-heslo' | sudo -u rpihq env RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca \
-  RPIHQ_CONFIG=/etc/rpihq-alpaca/config.toml /opt/rpihq-alpaca/.venv/bin/python -m server.app --set-password-stdin
+sudo /opt/rpihq-alpaca/system/set-password.sh
 ```
+
+Skript se zeptá na heslo (aspoň 8 znaků), služba ho načte bez restartu. Přihlašovací jméno v prohlížeči je libovolné (např. `admin`).
 
 Webové nastavení (jméno, umístění, profil, discovery, max. expozice) se uloží do `/var/lib/rpihq-alpaca/web.toml` a projeví se po `sudo systemctl restart rpihq-alpaca`.
 

@@ -108,4 +108,4 @@ IP=$(hostname -I | awk '{print $1}')
 echo
 echo "Hotovo: http://$(hostname).local:11111/setup  (http://$IP:11111/setup)"
 echo "Log: journalctl -u $SVC -f   Restart: sudo systemctl restart $SVC"
-echo "Heslo nastavení: echo 'heslo' | sudo -u rpihq env RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca RPIHQ_CONFIG=$ETC/config.toml $DEST/.venv/bin/python -m server.app --set-password-stdin"
+echo "Heslo nastavení: sudo $DEST/system/set-password.sh"

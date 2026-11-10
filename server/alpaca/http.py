@@ -1,13 +1,11 @@
 """Falcon aplikace: Alpaca Device API v1, Management API a /setup (struktura dle AlpycaDevice)."""
 from __future__ import annotations
 
-import getpass
 import html
 import json
 import logging
 import os
 import socket
-import sys
 import time
 
 import falcon
@@ -27,15 +25,9 @@ log = logging.getLogger("rpihq.alpaca")
 
 def _password_command() -> str:
     """Příkaz pro nastavení hesla odpovídající běžícímu serveru (služba systemd × ruční spuštění)."""
-    state, conf = os.environ.get("RPIHQ_STATE_DIR"), os.environ.get("RPIHQ_CONFIG")
-    if not state:
-        return "echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin"
-    env = f"RPIHQ_STATE_DIR={state}" + (f" RPIHQ_CONFIG={conf}" if conf else "")
-    return (f"echo 'heslo' | sudo -u {getpass.getuser()} env {env} "
-            f"{sys.executable} -m server.app --set-password-stdin")
-
-DEVICE_TYPE = "camera"
-DEVICE_NUMBER = 0
+    if os.environ.get("RPIHQ_STATE_DIR"):
+        return "sudo /opt/rpihq-alpaca/system/set-password.sh"
+    return "echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin"
 
 
 def _begin(req, resp):
