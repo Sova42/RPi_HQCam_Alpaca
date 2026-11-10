@@ -1,6 +1,6 @@
 # F5 – Síť, USB gadget, čas: protokol
 
-9.–10. 11. 2026 · USB gadget, **hotspot i WiFi klient ověřeny** (systémová konfigurace nainstalována uživatelem); **nálezy: podpětí při hotspotu napájeném z USB; WiFi klient ~3 MB/s → plný snímek 8–10 s (limity klienta)**
+9.–10. 11. 2026 · USB gadget, **hotspot i WiFi klient ověřeny** (systémová konfigurace nainstalována uživatelem); **nálezy: podpětí při hotspotu napájeném z USB se slabým zdrojem hostitele (se značkovým 5,1 V / 3 A bez podpětí); Pi 400 se SSD v USB 3 se nepřipojí na 2,4 GHz; WiFi klient ~3 MB/s → plný snímek 8–10 s (limity klienta)**
 
 Data: `docs/f5/`.
 
@@ -108,12 +108,29 @@ RPi připojeno k AP na **2,4 GHz, kanál 3**, signál −62 až −63 dBm (5 GHz
 
 Data: `conformu_wifi_*`, `f5_transfer_wifi.json`, `f5_time_wifi.json`, `f5_load_wifi.json(l)`.
 
+## Napájení s hotspotem – opakování se značkovým zdrojem (10. 11.)
+
+Zapojení jako 9. 11. (RPi 4 napájené z USB portu Pi 400 přes USB gadget), ale Pi 400 má místo zdroje 5 V **značkový zdroj Raspberry Pi 5,1 V / 3 A**. Samostatný zdroj přímo v USB-C RPi zkoušen nebyl.
+
+| Test (`f5_load.py`, 30 min, plný snímek, expozice 1 s) | Výsledek |
+| --- | --- |
+| Přenos přes USB, hotspot zapnutý (2,4 GHz kanál 6, v průběhu přepnut na 5 GHz kanál 36), bez klienta | 836 snímků, 0 chyb, 32,1 MB/s (0,75–0,83 s na snímek), `throttled` 0x0 po celou dobu |
+| Přenos přes hotspot **5 GHz kanál 36** (klient Pi 400, 10.43.0.144, signál 71) | 409 snímků, 0 chyb, **8,3 MB/s** (2,8–3,3 s na snímek, medián 3,0 s), `throttled` 0x0 po celou dobu, kernel bez „Undervoltage“, RSS a CMA beze změny, CPU max 36 °C |
+
+**Závěr:** včerejší podpětí způsoboval slabý zdroj Pi 400 (úbytek napětí), ne proudový limit USB portu. Se zdrojem 5,1 V / 3 A na hostiteli vydrží RPi 4 hotspot i plnou zátěž z USB portu 60 min bez podpětí. Neověřeno: přenos přes hotspot na 2,4 GHz se značkovým zdrojem (viz nález níže) a jiný hostitel než Pi 400.
+
+**Nález – Pi 400 a 2,4 GHz:** 10. 11. se WiFi Pi 400 nepřipojilo k žádnému AP na 2,4 GHz (hotspot kanál 6 ani „Sirius“ kanál 3: `ASSOC-REJECT status_code=16`, přestože signál byl 79–100), 5 GHz fungovalo. Pi 400 běží ze SSD v USB 3 portu (AXAGON USB–SATA, 5 Gb/s) – pravděpodobně známé rušení 2,4 GHz od USB 3 (nepotvrzeno přepojením disku do USB 2). Hotspot RPi sám byl v pořádku. Obejito přepnutím hotspotu na 5 GHz (`nmcli con mod rpihq-hotspot 802-11-wireless.band a 802-11-wireless.channel 36`). Chybová hláška NM „Secrets were required“ je zavádějící – heslo bylo správné.
+
+**5 GHz hotspot** je zhruba 1,5–2× rychlejší než 2,4 GHz (8,3 vs. 3,6–5,7 MB/s), ale má kratší dosah a Zero W ho neumí; `install.sh` dál nastavuje 2,4 GHz kanál 6.
+
+Data: `f5_load_hotspot_usb_psu.json(l)`, `f5_load_hotspot5g_psu.json(l)`.
+
 ## Zbývá do „hotovo“
 
 - [x] Instalace síťové části (`install.sh --with-network`).
 - [x] Hotspot: ConformU, propustnost, zátěž 10 min.
 - [x] WiFi klient (síť „Sirius“): ConformU, propustnost, čas, zátěž 10 min.
-- [ ] Napájení: zopakovat zátěž s hotspotem na samostatném zdroji 5 V / 3 A.
+- [x] Napájení: zátěž s hotspotem zopakována 2× 30 min se značkovým zdrojem 5,1 V / 3 A na Pi 400 – bez podpětí (samostatný zdroj přímo na RPi nezkoušen).
 - [ ] NINA přes WiFi (Windows).
 - [ ] Zero 2 W: totéž přes WiFi i USB gadget (F6).
 - [ ] Ovladače USB gadgetu na Windows / macOS (zde ověřeno jen s Linux hostitelem).

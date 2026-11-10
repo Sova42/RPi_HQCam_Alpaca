@@ -7,7 +7,7 @@ ConformU) ho vidí jako běžnou Alpaca kameru a stahuje nezpracovaný RAW Bayer
 
 | Deska | Kabel kamery | Napájení | Poznámka |
 | --- | --- | --- | --- |
-| RPi 4 | standardní 15pinový CSI | USB-C 5 V / 3 A; přes USB gadget z PC ověřeno 60 min bez podpětí **jen bez WiFi** – s aktivním hotspotem občasné podpětí → pro WiFi/hotspot samostatný zdroj | referenční deska |
+| RPi 4 | standardní 15pinový CSI | USB-C 5 V / 3 A; přes USB gadget z Pi 400 záleží na zdroji hostitele: se značkovým 5,1 V / 3 A ověřeno 60 min s hotspotem bez podpětí, se slabším zdrojem 5 V občasné podpětí při hotspotu → pro WiFi/hotspot kvalitní zdroj hostitele nebo samostatný zdroj | referenční deska |
 | Zero 2 W / Zero W | redukce **22 → 15 pin** | micro USB (PWR), data přes port USB | profil `zero2` / `zero`, zatím neověřeno |
 
 - Kabel zasunout kontakty správně (RPi 4: kontakty k HDMI), zajistit západku.

@@ -1,11 +1,11 @@
 # Pokračování práce – stav k 10. 11. 2026
 
-**Kde jsme:** F0–F8 implementováno a ověřeno na RPi 4. Server běží na RPi jako služba systemd (`rpihq-alpaca.service`), ConformU bez chyb proti simulátoru, kameře, službě, přes hotspot i přes WiFi klienta. Otevřené: **NINA / SharpCap na Windows**, **napájení s hotspotem**, deska Zero (odloženo), F9 (akceptace).
+**Kde jsme:** F0–F8 implementováno a ověřeno na RPi 4. Server běží na RPi jako služba systemd (`rpihq-alpaca.service`), ConformU bez chyb proti simulátoru, kameře, službě, přes hotspot i přes WiFi klienta. Otevřené: **NINA / SharpCap na Windows**, deska Zero (odloženo), F9 (akceptace).
 
 ## Příště začít tady
 
 1. **WiFi klient – hotovo 10. 11.** (RPi na „Sirius“ 192.168.199.33, 2,4 GHz kanál 3, −62 dBm): ConformU 0/0, ImageBytes 2,7–3,1 MB/s (plný snímek 8–10 s, špičky do 17 s), zátěž 10 min bez chyb a bez podpětí. Podrobnosti `docs/F5_protokol.md`. Návrat k hotspotu: `sudo nmcli con up rpihq-hotspot`.
-2. **Napájení s hotspotem** – pokud uživatel dodá samostatný zdroj 5 V / 3 A: Pi 400 připojit k hotspotu `nmcli con up RPiHQ-Pi4-HQCam`, zopakovat `tools/f5_load.py --host 10.43.0.1 --minutes 30`, ověřit `throttle_flags_seen` = [] ; pak `nmcli con down RPiHQ-Pi4-HQCam`.
+2. **Napájení s hotspotem – hotovo 10. 11.** se značkovým zdrojem 5,1 V / 3 A **na Pi 400** (RPi dál z jeho USB portu): 30 min přes USB s hotspotem + 30 min přes hotspot 5 GHz (8,3 MB/s), obojí bez podpětí. Včerejší podpětí = slabý zdroj Pi 400. Samostatný zdroj přímo v USB-C RPi nezkoušen.
 3. **NINA a SharpCap (uživatel, Windows)** proti `Pi4-HQCam.local:11111` (nebo 10.42.0.130 / WiFi 192.168.199.33 / hotspot 10.43.0.1): připojení, Gains, ReadoutMode 0/1, plný snímek přes ImageBytes, delší expozice, abort, FITS hlavička (DATE-OBS, Bayer RGGB + offset 1/1). Přes WiFi počítat s 8–17 s na plný snímek (časové limity klienta). Uzavře F4 a milník M2.
 4. Pak **F9** (akceptace): testovací matice z `docs/Plan.md`, noční snímání s NINA, vydání v1.0 (protokol ConformU, verze OS / libcamera / Picamera2, `/opt/rpihq-alpaca/VERSION.txt`).
 
@@ -39,7 +39,7 @@
 ## Nainstalovaný stav RPi (10. 11.)
 
 - `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 7f6bc1c (pozdější commity jen dokumentace / nástroje – reinstall není nutný), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
-- Síť: hotspot `rpihq-hotspot` (SSID `RPiHQ-Pi4-HQCam`, 10.43.0.1/24, kanál 6) nainstalován, teď **neaktivní** – RPi je od 10. 11. klientem sítě „Sirius“ (wlan0 192.168.199.33, 2,4 GHz); nouzový timer `rpihq-wifi-fallback.timer` ho zapne, jen když wlan0 není připojeno; power-save 2; timesyncd drop-in; polkit pro `rpihq`.
+- Síť: hotspot `rpihq-hotspot` (SSID `RPiHQ-Pi4-HQCam`, 10.43.0.1/24) **aktivní, uživatel ho 10. 11. přepnul na 5 GHz kanál 36** (`install.sh` nastavuje 2,4 GHz kanál 6; zpět: `sudo nmcli con mod rpihq-hotspot 802-11-wireless.band bg 802-11-wireless.channel 6` + down/up). Profil „Sirius“ (2,4 GHz, 192.168.199.33) funguje – `sudo nmcli con up netplan-wlan0-Sirius`; nouzový timer `rpihq-wifi-fallback.timer` zapne hotspot, jen když wlan0 není připojeno; power-save 2; timesyncd drop-in; polkit pro `rpihq`.
 - Heslo webového nastavení zatím **nenastaveno** (`/setup` jen pro čtení).
 - Profil pi4 (auto).
 
@@ -47,7 +47,9 @@
 
 - Gain: seznam `Gains` (rozhodnutí uživatele 9. 11.). Výchozí orientace identity (8. 11.).
 - Chyby ImageArray vždy JSON (binární chybu ASCOM klient nepřečte).
-- Napájení: s aktivním hotspotem z USB portu Pi 400 občasné podpětí (2× 4–6 s za ~30 min) → pro WiFi samostatný zdroj (zapsáno v `docs/INSTALL.md`).
+- Napájení: podpětí s hotspotem (9. 11.) způsobil slabý zdroj 5 V na Pi 400; se značkovým 5,1 V / 3 A bez podpětí (10. 11., 2× 30 min). `docs/INSTALL.md` upraveno.
+- **Pi 400 se dnes nepřipojí na 2,4 GHz** (`ASSOC-REJECT status_code=16`, hláška NM „Secrets were required“ je zavádějící) – nejspíš rušení od systémového SSD v USB 3 portu (nepotvrzeno). 5 GHz funguje. Na Pi 400 vznikl ručně druhý profil `RPiHQ-Pi4-HQCam 1` (aktivní) a profil „Sirius“ uživatel přepnul na pásmo bg.
+- `nmcli con up/down` na RPi přes ssh jako `zdenek` nejde (polkit) – přepínání WiFi dělá uživatel se `sudo`, nebo `/setup` po nastavení hesla.
 - Nouzový hotspot se ke známé síti sám nevrátí (AP neskenuje) – přepnutí přes `/setup` → WiFi nebo `nmcli con up <profil>`.
 - WiFi klient přes router dává ~3 MB/s (plný snímek 8–10 s, špičky 17 s) – klienti potřebují limit > 10 s; na ostření výřez / bin 2×2.
 - Test na Zero 2 W uživatel odložil (9. 11.).
