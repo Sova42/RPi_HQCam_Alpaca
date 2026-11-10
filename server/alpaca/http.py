@@ -1,10 +1,13 @@
 """Falcon aplikace: Alpaca Device API v1, Management API a /setup (struktura dle AlpycaDevice)."""
 from __future__ import annotations
 
+import getpass
 import html
 import json
 import logging
+import os
 import socket
+import sys
 import time
 
 import falcon
@@ -20,6 +23,16 @@ from .common import (AlpacaError, BadRequest, DriverError, Params, envelope, nex
 IMAGE_MEMBERS = ("imagearray", "imagearrayvariant")
 
 log = logging.getLogger("rpihq.alpaca")
+
+
+def _password_command() -> str:
+    """Příkaz pro nastavení hesla odpovídající běžícímu serveru (služba systemd × ruční spuštění)."""
+    state, conf = os.environ.get("RPIHQ_STATE_DIR"), os.environ.get("RPIHQ_CONFIG")
+    if not state:
+        return "echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin"
+    env = f"RPIHQ_STATE_DIR={state}" + (f" RPIHQ_CONFIG={conf}" if conf else "")
+    return (f"echo 'heslo' | sudo -u {getpass.getuser()} env {env} "
+            f"{sys.executable} -m server.app --set-password-stdin")
 
 DEVICE_TYPE = "camera"
 DEVICE_NUMBER = 0
@@ -173,8 +186,9 @@ class SetupResource:
         if msg:
             h.append(f"<p><b>{html.escape(msg)}</b></p>")
         if not cfg.password_hash:
-            h.append("<p>Nastavení je jen pro čtení – nejprve nastavte heslo na RPi:<br>"
-                     "<code>echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin</code></p>")
+            h.append("<p><b>Nastavení je jen pro čtení (pole nejdou měnit), dokud není nastaveno heslo.</b> "
+                     "Nastavte ho na RPi (přes ssh) a stránku načtěte znovu:<br>"
+                     f"<code>{html.escape(_password_command())}</code></p>")
         cur = {"name": cfg.name, "location": cfg.location, "profile": cfg.profile,
                "discovery": cfg.discovery, "max_exposure_s": cfg.max_exposure_s}
         ov = settings_mod.read_overlay(cfg.overlay_path) if cfg.overlay_path else {}

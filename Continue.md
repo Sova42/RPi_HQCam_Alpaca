@@ -6,7 +6,7 @@
 
 1. **WiFi klient – hotovo 10. 11.** (RPi na „Sirius“ 192.168.199.33, 2,4 GHz kanál 3, −62 dBm): ConformU 0/0, ImageBytes 2,7–3,1 MB/s (plný snímek 8–10 s, špičky do 17 s), zátěž 10 min bez chyb a bez podpětí. Podrobnosti `docs/F5_protokol.md`. Návrat k hotspotu: `sudo nmcli con up rpihq-hotspot`.
 2. **Napájení s hotspotem – hotovo 10. 11.** se značkovým zdrojem 5,1 V / 3 A **na Pi 400** (RPi dál z jeho USB portu): 30 min přes USB s hotspotem + 30 min přes hotspot 5 GHz (8,3 MB/s), obojí bez podpětí. Včerejší podpětí = slabý zdroj Pi 400. Samostatný zdroj přímo v USB-C RPi nezkoušen.
-3. **NINA a SharpCap na Windows – hotovo 10. 11.** (uživatel: „funguje, jak má“) → **F4 a milník M2 uzavřeny**. Nezaznamenáno: přes kterou síť, verze klientů, jednotlivé kroky (Gains, ReadoutMode, abort, FITS hlavička) – doplnit do matice v `docs/Plan.md` při F9.
+3. **NINA a SharpCap na Windows – hotovo 10. 11.** → **F4 a milník M2 uzavřeny**. SharpCap 4.1.14310 a NINA 3.1, WiFi 5 GHz i 2,4 GHz: plný snímek, bin 2×2, expozice 1 s, 10 s, 30 s – „funguje, jak má“; živý náhled nejvýš ~0,1 snímku/s (dáno přenosem plného snímku přes WiFi). Stránka `/setup` se z ASCOM Diagnostics načte; pole nešla měnit, protože není nastaveno heslo (očekávané chování, nápověda na stránce upřesněna). Výslovně nezaznamenáno: Gains, abort, FITS hlavička.
 4. Pak **F9** (akceptace): testovací matice z `docs/Plan.md`, noční snímání s NINA, vydání v1.0 (protokol ConformU, verze OS / libcamera / Picamera2, `/opt/rpihq-alpaca/VERSION.txt`).
 
 ## Prostředí a pravidla
@@ -40,7 +40,7 @@
 
 - `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 7f6bc1c (pozdější commity jen dokumentace / nástroje – reinstall není nutný), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
 - Síť: hotspot `rpihq-hotspot` (SSID `RPiHQ-Pi4-HQCam`, 10.43.0.1/24) **aktivní, uživatel ho 10. 11. přepnul na 5 GHz kanál 36** (`install.sh` nastavuje 2,4 GHz kanál 6; zpět: `sudo nmcli con mod rpihq-hotspot 802-11-wireless.band bg 802-11-wireless.channel 6` + down/up). Profil „Sirius“ (2,4 GHz, 192.168.199.33) funguje – `sudo nmcli con up netplan-wlan0-Sirius`; nouzový timer `rpihq-wifi-fallback.timer` zapne hotspot, jen když wlan0 není připojeno; power-save 2; timesyncd drop-in; polkit pro `rpihq`.
-- Heslo webového nastavení zatím **nenastaveno** (`/setup` jen pro čtení).
+- Heslo webového nastavení zatím **nenastaveno** (`/setup` jen pro čtení – uživatel na to 10. 11. narazil z ASCOM Diagnostics). Nápověda na stránce teď ukazuje správný příkaz pro službu; **do služby se dostane až po `sudo ~/rpihq-alpaca/install.sh`** (nasazen je starší commit).
 - Profil pi4 (auto).
 
 ## Nálezy a rozhodnutí (souhrn)

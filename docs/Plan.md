@@ -183,7 +183,7 @@ Celkem zhruba 45 člověkodnů pro jednoho vývojáře; jde o hrubý odhad s nej
 | Zero W | WiFi klient | Windows | ConformU + přenos + paměť | Nespuštěno |
 | Zero W | USB gadget | Windows | ConformU + přenos + paměť | Nespuštěno |
 
-Pozn.: NINA a SharpCap na Windows otestoval uživatel 10. 11. („funguje, jak má“); u kterého řádku matice (síť) to bylo, zatím není zaznamenáno.
+Pozn.: NINA 3.1 a SharpCap 4.1.14310 na Windows otestoval uživatel 10. 11. přes WiFi 5 GHz i 2,4 GHz (plný snímek, bin 2×2, expozice 1 / 10 / 30 s) – „funguje, jak má“; ConformU z Windows a 8 h sekvence zatím ne.
 
 U každého běhu zaznamenat verzi serveru, OS, libcamera a Picamera2 a výstup ConformU.
 

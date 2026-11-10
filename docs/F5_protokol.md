@@ -131,7 +131,7 @@ Data: `f5_load_hotspot_usb_psu.json(l)`, `f5_load_hotspot5g_psu.json(l)`.
 - [x] Hotspot: ConformU, propustnost, zátěž 10 min.
 - [x] WiFi klient (síť „Sirius“): ConformU, propustnost, čas, zátěž 10 min.
 - [x] Napájení: zátěž s hotspotem zopakována 2× 30 min se značkovým zdrojem 5,1 V / 3 A na Pi 400 – bez podpětí (samostatný zdroj přímo na RPi nezkoušen).
-- [ ] NINA přes WiFi (Windows).
+- [x] NINA 3.1 a SharpCap 4.1.14310 přes WiFi 5 GHz i 2,4 GHz (Windows, uživatel 10. 11.) – funguje.
 - [ ] Zero 2 W: totéž přes WiFi i USB gadget (F6).
 - [ ] Ovladače USB gadgetu na Windows / macOS (zde ověřeno jen s Linux hostitelem).
 - [ ] Bez NTP v terénu: ověřit tlačítko synchronizace v `/setup` z Windows prohlížeče.

@@ -38,5 +38,5 @@ Hlavička: Dimension1/2 = šířka/výška, TransmissionElementType 8 – nesoum
 
 ## Zbývá do „hotovo“
 
-- [x] NINA a SharpCap na Windows PC – otestoval uživatel 10. 11., výsledek „funguje, jak má“ (síť, verze klientů a jednotlivé kroky zatím nezaznamenány – doplnit pro F9).
+- [x] NINA a SharpCap na Windows PC – otestoval uživatel 10. 11.: SharpCap 4.1.14310 a NINA 3.1, WiFi 5 GHz i 2,4 GHz: plný snímek, bin 2×2, expozice 1 s, 10 s, 30 s – „funguje, jak má“; živý náhled nejvýš ~0,1 snímku/s (dáno přenosem plného snímku přes WiFi). Stránka `/setup` se z ASCOM Diagnostics načte; pole nešla měnit, protože není nastaveno heslo (očekávané chování, nápověda na stránce upřesněna). Výslovně nezaznamenáno: Gains, abort, FITS hlavička.
 - [ ] ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).
