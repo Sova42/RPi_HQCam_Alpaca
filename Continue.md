@@ -38,9 +38,9 @@
 
 ## Nainstalovaný stav RPi (10. 11.)
 
-- `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 7f6bc1c (pozdější commity jen dokumentace / nástroje – reinstall není nutný), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
+- `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 4782405 (10. 11. 18:09), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
 - Síť: hotspot `rpihq-hotspot` (SSID `RPiHQ-Pi4-HQCam`, 10.43.0.1/24) **aktivní, uživatel ho 10. 11. přepnul na 5 GHz kanál 36** (`install.sh` nastavuje 2,4 GHz kanál 6; zpět: `sudo nmcli con mod rpihq-hotspot 802-11-wireless.band bg 802-11-wireless.channel 6` + down/up). Profil „Sirius“ (2,4 GHz, 192.168.199.33) funguje – `sudo nmcli con up netplan-wlan0-Sirius`; nouzový timer `rpihq-wifi-fallback.timer` zapne hotspot, jen když wlan0 není připojeno; power-save 2; timesyncd drop-in; polkit pro `rpihq`.
-- Heslo webového nastavení zatím **nenastaveno** (`/setup` jen pro čtení – uživatel na to 10. 11. narazil z ASCOM Diagnostics). Nápověda na stránce teď ukazuje správný příkaz pro službu; **do služby se dostane až po `sudo ~/rpihq-alpaca/install.sh`** (nasazen je starší commit).
+- Heslo webového nastavení **nastaveno 10. 11.** skriptem `sudo /opt/rpihq-alpaca/system/set-password.sh` (ověřeno: pole editovatelná, bez hesla / se špatným heslem 401, korekce času a přepínání WiFi také 401, Alpaca API volné). Heslo se načítá za běhu bez restartu. Při testech `/api/rpihq/time` pozor: bez hesla PUT korekci opravdu zapíše.
 - Profil pi4 (auto).
 
 ## Nálezy a rozhodnutí (souhrn)
