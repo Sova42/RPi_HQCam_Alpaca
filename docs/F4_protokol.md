@@ -1,6 +1,6 @@
 # F4 – ImageBytes: protokol
 
-9. 11. 2026 · implementace hotová, ConformU bez chyb; **čeká ověření v NINA a SharpCap (Windows PC)**
+9.–10. 11. 2026 · implementace hotová, ConformU bez chyb; **NINA a SharpCap na Windows ověřeny uživatelem 10. 11. („funguje, jak má“) – F4 a milník M2 uzavřeny**
 
 Data: `docs/f4/` (ConformU, `f4_transfer.json`).
 
@@ -38,5 +38,5 @@ Hlavička: Dimension1/2 = šířka/výška, TransmissionElementType 8 – nesoum
 
 ## Zbývá do „hotovo“
 
-- [ ] NINA stahuje plný snímek přes ImageBytes (Windows PC) – a také SharpCap (povinný klient).
+- [x] NINA a SharpCap na Windows PC – otestoval uživatel 10. 11., výsledek „funguje, jak má“ (síť, verze klientů a jednotlivé kroky zatím nezaznamenány – doplnit pro F9).
 - [ ] ConformU na Windows proti RPi přes Ethernet (referenční řádek testovací matice).

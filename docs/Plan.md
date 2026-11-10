@@ -174,14 +174,16 @@ Celkem zhruba 45 člověkodnů pro jednoho vývojáře; jde o hrubý odhad s nej
 | Deska | Síť | Klientský OS | Rozsah | Stav |
 | --- | --- | --- | --- | --- |
 | RPi 4 | Ethernet | Windows | Plný (referenční) | Nespuštěno |
-| RPi 4 | WiFi klient | Windows | Plný | Nespuštěno |
-| RPi 4 | WiFi hotspot | Windows, Linux | ConformU + NINA + přenos | Nespuštěno |
-| RPi 4 | USB gadget | Windows, Linux, macOS | Plný + test podpětí | Nespuštěno |
+| RPi 4 | WiFi klient | Windows | Plný | Částečně: Linux (Pi 400) ConformU 0/0 + přenos + zátěž 10 min (10. 11.); Windows NINA / SharpCap – viz pozn. |
+| RPi 4 | WiFi hotspot | Windows, Linux | ConformU + NINA + přenos | Linux hotovo (ConformU 0/0, přenos, zátěž 30 min, 9.–10. 11.); Windows – viz pozn. |
+| RPi 4 | USB gadget | Windows, Linux, macOS | Plný + test podpětí | Linux hotovo bez 8 h sekvence (ConformU 0/0, přenos, podpětí 60 min); Windows, macOS nespuštěno |
 | Zero 2 W | WiFi klient | Windows | Plný | Nespuštěno |
 | Zero 2 W | WiFi hotspot | Windows | ConformU + NINA + přenos | Nespuštěno |
 | Zero 2 W | USB gadget | Windows, Linux, macOS | Plný | Nespuštěno |
 | Zero W | WiFi klient | Windows | ConformU + přenos + paměť | Nespuštěno |
 | Zero W | USB gadget | Windows | ConformU + přenos + paměť | Nespuštěno |
+
+Pozn.: NINA a SharpCap na Windows otestoval uživatel 10. 11. („funguje, jak má“); u kterého řádku matice (síť) to bylo, zatím není zaznamenáno.
 
 U každého běhu zaznamenat verzi serveru, OS, libcamera a Picamera2 a výstup ConformU.
 

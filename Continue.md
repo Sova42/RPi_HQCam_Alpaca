@@ -1,12 +1,12 @@
 # Pokračování práce – stav k 10. 11. 2026
 
-**Kde jsme:** F0–F8 implementováno a ověřeno na RPi 4. Server běží na RPi jako služba systemd (`rpihq-alpaca.service`), ConformU bez chyb proti simulátoru, kameře, službě, přes hotspot i přes WiFi klienta. Otevřené: **NINA / SharpCap na Windows**, deska Zero (odloženo), F9 (akceptace).
+**Kde jsme:** F0–F8 implementováno a ověřeno na RPi 4. Server běží na RPi jako služba systemd (`rpihq-alpaca.service`), ConformU bez chyb proti simulátoru, kameře, službě, přes hotspot i přes WiFi klienta. Další krok: **F9 (akceptace)**. Otevřené: deska Zero (odloženo), F9 (akceptace).
 
 ## Příště začít tady
 
 1. **WiFi klient – hotovo 10. 11.** (RPi na „Sirius“ 192.168.199.33, 2,4 GHz kanál 3, −62 dBm): ConformU 0/0, ImageBytes 2,7–3,1 MB/s (plný snímek 8–10 s, špičky do 17 s), zátěž 10 min bez chyb a bez podpětí. Podrobnosti `docs/F5_protokol.md`. Návrat k hotspotu: `sudo nmcli con up rpihq-hotspot`.
 2. **Napájení s hotspotem – hotovo 10. 11.** se značkovým zdrojem 5,1 V / 3 A **na Pi 400** (RPi dál z jeho USB portu): 30 min přes USB s hotspotem + 30 min přes hotspot 5 GHz (8,3 MB/s), obojí bez podpětí. Včerejší podpětí = slabý zdroj Pi 400. Samostatný zdroj přímo v USB-C RPi nezkoušen.
-3. **NINA a SharpCap (uživatel, Windows)** proti `Pi4-HQCam.local:11111` (nebo 10.42.0.130 / WiFi 192.168.199.33 / hotspot 10.43.0.1): připojení, Gains, ReadoutMode 0/1, plný snímek přes ImageBytes, delší expozice, abort, FITS hlavička (DATE-OBS, Bayer RGGB + offset 1/1). Přes WiFi počítat s 8–17 s na plný snímek (časové limity klienta). Uzavře F4 a milník M2.
+3. **NINA a SharpCap na Windows – hotovo 10. 11.** (uživatel: „funguje, jak má“) → **F4 a milník M2 uzavřeny**. Nezaznamenáno: přes kterou síť, verze klientů, jednotlivé kroky (Gains, ReadoutMode, abort, FITS hlavička) – doplnit do matice v `docs/Plan.md` při F9.
 4. Pak **F9** (akceptace): testovací matice z `docs/Plan.md`, noční snímání s NINA, vydání v1.0 (protokol ConformU, verze OS / libcamera / Picamera2, `/opt/rpihq-alpaca/VERSION.txt`).
 
 ## Prostředí a pravidla
@@ -29,7 +29,7 @@
 | F1 kamera | hotovo | RAW12 bez posunu, černá 256, MaxADU 4095, BGGR (identity) → RGGB + offset 1/1, expozice 110 µs – 600 s, řízený start, abort jen zabitím procesu |
 | F2 backend | hotovo | kamera v podprocesu, `/dev/shm`, soak 1000 expozic 0 záměn |
 | F3 Alpaca | hotovo | Camera V4, Management, Discovery, /setup; ConformU 0/0; kvantizace gainu IMX477 (`GainModel`), zahřívací snímek (1. snímek po otevření ořízne gain na 16×) |
-| F4 ImageBytes | implementováno, **čeká NINA/SharpCap** | ImageBytes 0,76 s plný snímek (USB), chyby vždy JSON; **Gains** = 20 skutečných kroků 1.00x–22.26x |
+| F4 ImageBytes | hotovo (NINA + SharpCap ověřeny 10. 11.) | ImageBytes 0,76 s plný snímek (USB), chyby vždy JSON; **Gains** = 20 skutečných kroků 1.00x–22.26x |
 | F5 síť a čas | USB, hotspot i WiFi klient ověřeny | korekce času z klienta (`/setup`, `/api/rpihq/time`), diagnostika; USB 60 min bez podpětí; hotspot ConformU 0/0, 3,6–5,4 MB/s; WiFi klient ConformU 0/0, 2,7–3,1 MB/s; **podpětí s hotspotem z USB napájení** (WiFi klient bez podpětí) |
 | F6 Zero | profily hotové, **deska odložena** | `profiles/pi4|zero2|zero.toml`, zero2 ~95 MB RAM + 17 MB CMA, packed po blocích |
 | F7 režimy, rozšíření | hotovo | 2028×1520 bin 2×2 ověřen (BGGR, 56 µs – 600 s), `rpi.*` Actions, webové nastavení s heslem, WiFi přepínání |
