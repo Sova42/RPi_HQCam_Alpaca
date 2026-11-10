@@ -79,8 +79,21 @@ class GainModel:
     def quantize(self, gain: float) -> float:
         if not self.base:
             return float(gain)
-        code = min(int(self.base - self.base / gain), self.max_code)
+        code = min(int(self.base - self.base / gain + 1e-6), self.max_code)
         return self.base / (self.base - max(code, 0))
+
+    def request_value(self, gain: float) -> float:
+        """Hodnota AnalogueGain posílaná senzoru: střed kroku registru místo jeho dolní hrany.
+
+        Přesná hodnota kroku (např. 1024/586 = 1,7474) leží na hraně; ovladač senzoru počítá
+        kód ve float32 a hranu zaokrouhlí o krok níž (1,7445) → snímek by neodpovídal požadavku.
+        Střed kroku dá vždy stejný kód jako ``quantize``. Poslední krok se posouvá jen nepatrně (strop rozsahu)."""
+        if not self.base:
+            return float(gain)
+        code = max(min(int(self.base - self.base / gain + 1e-6), self.max_code), 0)
+        if code >= self.max_code:
+            return self.base / (self.base - code) * (1 + 1e-5)
+        return self.base / (self.base - (code + 0.5))
 
 
 @dataclass(frozen=True)

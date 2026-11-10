@@ -50,6 +50,24 @@ class GainModelTest(unittest.TestCase):
             self.assertAlmostEqual(q(req), actual, places=4, msg=req)
         self.assertLessEqual(q(30.0), 22.261)   # max kód 978
 
+    def test_request_value_survives_float32(self):
+        """Hodnota posílaná senzoru dá stejný kód jako nabízený krok i po průchodu float32 (libcamera)."""
+        import numpy as np
+        gm = SENSOR.gain_model
+
+        def driver_code(g):      # řízení je float32, ovladač počítá int(1024 − 1024/g)
+            return int(gm.base - gm.base / float(np.float32(g)))
+
+        edge_fails = []
+        for g in SENSOR.gain_steps(1.0, 22.3):
+            want = round(gm.base - gm.base / g)
+            self.assertEqual(driver_code(gm.request_value(g)), want, g)
+            self.assertAlmostEqual(gm.quantize(gm.request_value(g)), g, places=9)
+            if driver_code(g) != want:
+                edge_fails.append(round(g, 2))
+        # přesná hrana kroku opravdu selhává (nález F9: 1.75x → StaleFrameError)
+        self.assertEqual(edge_fails, [1.75, 3.49, 6.97, 11.91])
+
     def test_fresh_uses_quantized_gain(self):
         req = ExposureRequest(1, FULL.id, 2_000_000, 22.26, Roi(0, 0, 8, 8))
         self.assertFalse(is_fresh(req, 2_000_000, 21.7872))                 # bez modelu (ConformU nález)

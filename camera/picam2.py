@@ -109,7 +109,7 @@ class Picamera2Backend(CameraBackend):
             buffer_count=self.buffer_count,
             transform=Transform(),
             controls={"AeEnable": False, "AwbEnable": False, "ExposureTime": e,
-                      "AnalogueGain": float(req.gain), "FrameDurationLimits": (e, e)})
+                      "AnalogueGain": self.sensor.gain_model.request_value(req.gain), "FrameDurationLimits": (e, e)})
 
     def expose(self, req: ExposureRequest, alloc, phase) -> CaptureMeta:
         from picamera2 import MappedArray
