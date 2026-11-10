@@ -1,4 +1,4 @@
-# Pokračování práce – stav k 10. 11. 2026
+# Pokračování práce – stav k 10. 11. 2026 večer
 
 **Kde jsme:** F0–F8 implementováno a ověřeno na RPi 4. Server běží na RPi jako služba systemd (`rpihq-alpaca.service`), ConformU bez chyb proti simulátoru, kameře, službě, přes hotspot i přes WiFi klienta. Další krok: **F9 (akceptace)**. Otevřené: deska Zero (odloženo), F9 (akceptace).
 
@@ -7,7 +7,9 @@
 1. **WiFi klient – hotovo 10. 11.** (RPi na „Sirius“ 192.168.199.33, 2,4 GHz kanál 3, −62 dBm): ConformU 0/0, ImageBytes 2,7–3,1 MB/s (plný snímek 8–10 s, špičky do 17 s), zátěž 10 min bez chyb a bez podpětí. Podrobnosti `docs/F5_protokol.md`. Návrat k hotspotu: `sudo nmcli con up rpihq-hotspot`.
 2. **Napájení s hotspotem – hotovo 10. 11.** se značkovým zdrojem 5,1 V / 3 A **na Pi 400** (RPi dál z jeho USB portu): 30 min přes USB s hotspotem + 30 min přes hotspot 5 GHz (8,3 MB/s), obojí bez podpětí. Včerejší podpětí = slabý zdroj Pi 400. Samostatný zdroj přímo v USB-C RPi nezkoušen.
 3. **NINA a SharpCap na Windows – hotovo 10. 11.** → **F4 a milník M2 uzavřeny**. SharpCap 4.1.14310 a NINA 3.1, WiFi 5 GHz i 2,4 GHz: plný snímek, bin 2×2, expozice 1 s, 10 s, 30 s – „funguje, jak má“; živý náhled nejvýš ~0,1 snímku/s (dáno přenosem plného snímku přes WiFi). Stránka `/setup` se z ASCOM Diagnostics načte; pole nešla měnit, protože není nastaveno heslo (očekávané chování, nápověda na stránce upřesněna). Výslovně nezaznamenáno: Gains, abort, FITS hlavička.
-4. Pak **F9** (akceptace): testovací matice z `docs/Plan.md`, noční snímání s NINA, vydání v1.0 (protokol ConformU, verze OS / libcamera / Picamera2, `/opt/rpihq-alpaca/VERSION.txt`).
+4. **F9 (akceptace) – rozpracováno**, viz `docs/F9_protokol.md`: ConformU v1 proti službě 0/0; `tools/f9_accept.py` 0 chyb (po opravě gainu – stupně 1.75x / 3.49x / 6.97x / 11.91x končily StaleFrameError, senzoru se teď posílá střed kroku registru); verze zaznamenány.
+5. **ZAČÍT TADY 11. 11.: vyhodnotit 8 h sekvenci** spuštěnou 10. 11. 18:49 na Pi 400 (odpojený proces `out/f9_night.sh` → `f5_load.py --minutes 480 --exp 10`): `out/f9_8h.done` (rc), `docs/f9/f9_8h_usb.json` (frames, errors, throttle_flags_seen, RSS / CMA first–last), `out/f9_8h.err`; zapsat do `docs/F9_protokol.md`, commitnout i `docs/f9/f9_8h_usb.json(l)`.
+6. Zbývá pro v1.0: ConformU z Windows (ideálně Ethernet), USB gadget na Windows, noční snímání s NINA, rozhodnutí o licenci / zveřejnění a výchozím WiFi režimu, označení verze.
 
 ## Prostředí a pravidla
 
@@ -34,11 +36,11 @@
 | F6 Zero | profily hotové, **deska odložena** | `profiles/pi4|zero2|zero.toml`, zero2 ~95 MB RAM + 17 MB CMA, packed po blocích |
 | F7 režimy, rozšíření | hotovo | 2028×1520 bin 2×2 ověřen (BGGR, 56 µs – 600 s), `rpi.*` Actions, webové nastavení s heslem, WiFi přepínání |
 | F8 provoz | hotovo, nainstalováno | `install.sh`, služba (notify, watchdog 30 s, restart, sandbox), watchdog expozice, limit 16 požadavků, `docs/INSTALL.md` |
-| F9 akceptace | nezahájeno | |
+| F9 akceptace | rozpracováno | ConformU v1 0/0, akceptační testy 0 chyb, 8 h sekvence běží; zbývá Windows ConformU, noční snímání, vydání |
 
 ## Nainstalovaný stav RPi (10. 11.)
 
-- `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 4782405 (10. 11. 18:09), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
+- `rpihq-alpaca.service` active, uživatel `rpihq` (video, render), `/opt/rpihq-alpaca` = commit 8b8be46 (10. 11. 18:30), config `/etc/rpihq-alpaca/config.toml`, UUID `e3f62b13-a1f8-4460-a725-18bac200de4a` (převzato z dev instance), stav `/var/lib/rpihq-alpaca`.
 - Síť: hotspot `rpihq-hotspot` (SSID `RPiHQ-Pi4-HQCam`, 10.43.0.1/24) **aktivní, uživatel ho 10. 11. přepnul na 5 GHz kanál 36** (`install.sh` nastavuje 2,4 GHz kanál 6; zpět: `sudo nmcli con mod rpihq-hotspot 802-11-wireless.band bg 802-11-wireless.channel 6` + down/up). Profil „Sirius“ (2,4 GHz, 192.168.199.33) funguje – `sudo nmcli con up netplan-wlan0-Sirius`; nouzový timer `rpihq-wifi-fallback.timer` zapne hotspot, jen když wlan0 není připojeno; power-save 2; timesyncd drop-in; polkit pro `rpihq`.
 - Heslo webového nastavení **nastaveno 10. 11.** skriptem `sudo /opt/rpihq-alpaca/system/set-password.sh` (ověřeno: pole editovatelná, bez hesla / se špatným heslem 401, korekce času a přepínání WiFi také 401, Alpaca API volné). Heslo se načítá za běhu bez restartu. Při testech `/api/rpihq/time` pozor: bez hesla PUT korekci opravdu zapíše.
 - Profil pi4 (auto).
