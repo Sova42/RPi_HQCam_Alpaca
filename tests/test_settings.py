@@ -96,6 +96,19 @@ class SettingsHttpTest(unittest.TestCase):
         self.assertEqual(self.client.simulate_put("/api/rpihq/time", body="offset_s=1",
                                                   headers=self.form).status_code, 200)   # terén bez hesla
 
+    def test_password_set_while_running(self):
+        """Heslo nastavené za běhu (--set-password-stdin) platí bez restartu serveru."""
+        self.assertIn("jen pro čtení", self.client.simulate_get("/setup").text)
+        st.set_password(self.cfg.overlay_path, "nove-heslo-123")
+        page = self.client.simulate_get("/setup").text
+        self.assertNotIn("jen pro čtení", page)
+        self.assertNotIn(" disabled", page)
+        self.assertEqual(self.post("/setup/settings", "_submitted=1&name=Za+behu").status_code, 401)
+        r = self.post("/setup/settings", "_submitted=1&name=Za+behu&discovery=on", basic("nove-heslo-123"))
+        self.assertEqual(r.status_code, 303)
+        self.assertEqual(self.client.simulate_put("/api/rpihq/time", body="offset_s=1",
+                                                  headers=self.form).status_code, 401)
+
     def test_with_password(self):
         self.cfg.password_hash = st.hash_password("spravne-heslo", iterations=1000)
         r = self.post("/setup/settings", "_submitted=1&name=Nova")

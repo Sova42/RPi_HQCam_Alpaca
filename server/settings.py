@@ -127,6 +127,31 @@ def set_password(path: Path, password: str) -> None:
     write_overlay(path, ov)
 
 
+_overlay_seen: dict[str, int] = {}
+
+
+def refresh_password(cfg) -> None:
+    """Heslo nastavené za běhu (``--set-password-stdin``) platí hned – bez restartu služby.
+
+    ``web.toml`` se znovu čte jen při změně času úpravy; nečitelný soubor nechá stávající stav."""
+    path = getattr(cfg, "overlay_path", None)
+    if path is None:
+        return
+    try:
+        mtime = path.stat().st_mtime_ns
+    except OSError:
+        return
+    if _overlay_seen.get(str(path)) == mtime:
+        return
+    try:
+        pw = str(read_overlay(path).get("setup", {}).get("password", ""))
+    except (OSError, ValueError):
+        return
+    _overlay_seen[str(path)] = mtime
+    if pw:
+        cfg.password_hash = pw
+
+
 # ------------------------------------------------------------------ WiFi (NetworkManager)
 
 _NAME_OK = re.compile(r"^[\w .\-()]{1,64}$")

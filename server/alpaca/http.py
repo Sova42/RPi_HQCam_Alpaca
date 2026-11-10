@@ -182,6 +182,7 @@ class SetupResource:
         cfg = self.cfg
         if cfg is None:
             return ""
+        settings_mod.refresh_password(cfg)
         h = ["<h2>Nastavení</h2>"]
         if msg:
             h.append(f"<p><b>{html.escape(msg)}</b></p>")
@@ -220,10 +221,14 @@ class SetupResource:
 
 
 def _auth_ok(req, cfg) -> bool:
+    if cfg is not None:
+        settings_mod.refresh_password(cfg)
     return cfg is not None and settings_mod.check_basic_auth(req.get_header("Authorization"), cfg.password_hash)
 
 
 def _deny(resp, cfg):
+    if cfg is not None:
+        settings_mod.refresh_password(cfg)
     if cfg is None or not cfg.password_hash:
         resp.status = falcon.HTTP_403
         resp.content_type = "text/plain; charset=utf-8"
@@ -306,6 +311,8 @@ class TimeResource:
 
     def _guard(self, req, resp) -> bool:
         """S nastaveným heslem vyžaduje korekce času přihlášení; bez hesla je volná (terén)."""
+        if self.cfg is not None:
+            settings_mod.refresh_password(self.cfg)
         if self.cfg is not None and self.cfg.password_hash and not _auth_ok(req, self.cfg):
             _deny(resp, self.cfg)
             return False
