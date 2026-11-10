@@ -1,6 +1,6 @@
 # F5 – Síť, USB gadget, čas: protokol
 
-9. 11. 2026 · USB gadget a **hotspot ověřeny** (systémová konfigurace nainstalována uživatelem); WiFi klient čeká; **nález: podpětí při hotspotu napájeném z USB**
+9.–10. 11. 2026 · USB gadget, **hotspot i WiFi klient ověřeny** (systémová konfigurace nainstalována uživatelem); **nálezy: podpětí při hotspotu napájeném z USB; WiFi klient ~3 MB/s → plný snímek 8–10 s (limity klienta)**
 
 Data: `docs/f5/`.
 
@@ -9,7 +9,7 @@ Data: `docs/f5/`.
 | Oblast | Stav |
 | --- | --- |
 | USB gadget | `rpi-usb-gadget` 1.0.6, `usb0` 10.42.0.130/24, ICS auto-switcher client ↔ shared; `dtoverlay=dwc2,dr_mode=peripheral` |
-| WiFi | profil `netplan-wlan0-Sirius` (mimo dosah), regdom CZ, power-save „default“ |
+| WiFi | profil `netplan-wlan0-Sirius` (9. 11. mimo dosah, 10. 11. připojeno), regdom CZ, power-save „default“ |
 | Ethernet | nezapojen |
 | Čas | `systemd-timesyncd`, `NTPSynchronized=yes` (pool přes sdílení internetu z hostitele), chrony nenainstalován |
 | mDNS | avahi aktivní, `Pi4-HQCam.local` |
@@ -87,11 +87,32 @@ Nepřetržitě: expozice 1 s plný snímek → stažení přes ImageBytes (24,7 
 
 Pozor na chování nouzového hotspotu: když je hotspot aktivní, RPi se ke známé síti samo **nevrátí** (NM v režimu AP neskenuje) – přepnutí přes `/setup` → WiFi nebo `nmcli con up <profil>`.
 
+## WiFi klient – síť „Sirius“ (10. 11., RPi wlan0 192.168.199.33, klient Pi 400 přes eth0 a router)
+
+RPi připojeno k AP na **2,4 GHz, kanál 3**, signál −62 až −63 dBm (5 GHz kanál 48 je slabší, NM zvolil 2,4 GHz); power-save vypnut; napájení z USB portu Pi 400.
+
+| Test | Výsledek |
+| --- | --- |
+| ConformU `alpacaprotocol` | **0 chyb, 0 problémů** |
+| ConformU `conformance` | **0 chyb, 0 problémů** („passes ASCOM validation“) s limity 60 s; ImageArray 8,3 s, ImageArrayVariant 9,9 s |
+| ImageBytes plný snímek (24,7 MB, 3×) | 9,3 / 8,0 / 8,1 s = **2,7–3,1 MB/s** |
+| JSON plný snímek | 20,5–21,9 s |
+| JSON = ImageBytes | bit po bitu (plný i výřez 641×479 na (3, 5)) |
+| Hodiny PC − RPi | −47 ms ± 6 ms (RTT 11,5 ms; RPi na NTP, stratum 1); start expozice 129–165 ms po StartExposure |
+| Zátěž 10 min (`f5_load.py`) | 57 snímků, 0 chyb, 2,9 MB/s (stažení 7,3–17,1 s, medián 7,7 s), RSS a CMA beze změny, CPU max 35 °C |
+| Napájení | `get_throttled` 0x0 po celou dobu, kernel bez „Undervoltage“ (WiFi klient z USB napájení je v pořádku, na rozdíl od hotspotu) |
+
+**Nález – limit klienta:** první běh `conformance` s výchozími limity ConformU (10 s) skončil chybou „ImageArray did not return within the timeout period“ – plný snímek trval 10,2 s. Není to chyba ovladače, ale propustnost WiFi (~3 MB/s přes router, vytížené pásmo 2,4 GHz; hotspot napřímo dal 3,6–5,4 MB/s, USB 0,76 s na snímek). `tools/conformu_run.sh` proto generuje `cu.settings.json` s `CameraWaitTimeout` a `StandardResponseTimeout` 60 s. Pro NINA / SharpCap přes WiFi počítat s 8–17 s na plný snímek; pro ostření používat výřez nebo bin 2×2.
+
+**Oprava nástroje:** `f5_load.py` si teď výslovně nastaví plný snímek (ConformU po sobě nechává výřez 1×1 – první běh zátěže přenášel jediný pixel a byl zahozen).
+
+Data: `conformu_wifi_*`, `f5_transfer_wifi.json`, `f5_time_wifi.json`, `f5_load_wifi.json(l)`.
+
 ## Zbývá do „hotovo“
 
 - [x] Instalace síťové části (`install.sh --with-network`).
 - [x] Hotspot: ConformU, propustnost, zátěž 10 min.
-- [ ] WiFi klient (síť „Sirius“): `sudo nmcli con up netplan-wlan0-Sirius` na RPi, pak stejné testy.
+- [x] WiFi klient (síť „Sirius“): ConformU, propustnost, čas, zátěž 10 min.
 - [ ] Napájení: zopakovat zátěž s hotspotem na samostatném zdroji 5 V / 3 A.
 - [ ] NINA přes WiFi (Windows).
 - [ ] Zero 2 W: totéž přes WiFi i USB gadget (F6).

@@ -19,6 +19,10 @@ else
   URL=http://${RPI_HOST:-$(getent hosts Pi4-HQCam.local | awk '{print $1}')}:11111/api/v1/camera/0
 fi
 EXTRA=""
+# Limity ConformU 10 s nestačí na plný snímek přes pomalou WiFi (~3 MB/s → 8–10 s) → 60 s.
+[ -f "$T/cu.settings.json" ] || sed -e 's/"CameraWaitTimeout": 10/"CameraWaitTimeout": 60/' \
+  -e 's/"StandardResponseTimeout": 10/"StandardResponseTimeout": 60/' \
+  "$CU/conform/conform.settings" > "$T/cu.settings.json"
 [ "$MODE" = conformance ] && [ -f "$T/cu.settings.json" ] && EXTRA="-s $T/cu.settings.json"
 cd "$CU"
 HOME=$T/home timeout 2400 ./conformu "$MODE" "$URL" -n "$T/$NAME.log" -r "$T/$NAME.json" $EXTRA > "$T/$NAME.out" 2>&1

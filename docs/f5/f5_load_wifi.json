@@ -1,0 +1,44 @@
+{
+ "args": {
+  "host": "192.168.199.33",
+  "port": 11111,
+  "minutes": 10.0,
+  "exp": 1.0,
+  "log": "docs/f5/f5_load_wifi.jsonl"
+ },
+ "frames": 57,
+ "errors": [],
+ "throttle_flags_seen": [],
+ "imagebytes_mb_s": 2.9,
+ "cpu_temperature_c": {
+  "first": 31.154,
+  "last": 32.615,
+  "min": 31.154,
+  "max": 35.05
+ },
+ "sensor_temperature_c": {
+  "first": 22.0,
+  "last": 23.0,
+  "min": 22.0,
+  "max": 24.0
+ },
+ "rss_server_kb": {
+  "first": 72588,
+  "last": 72604,
+  "min": 72588,
+  "max": 72604
+ },
+ "rss_camera_kb": {
+  "first": 71964,
+  "last": 71996,
+  "min": 71964,
+  "max": 71996
+ },
+ "cma_free_kb": {
+  "first": 462748,
+  "last": 462748,
+  "min": 462748,
+  "max": 462748
+ },
+ "ok": true
+}

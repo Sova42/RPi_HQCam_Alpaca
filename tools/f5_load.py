@@ -44,6 +44,14 @@ def main():
             raise RuntimeError(d["ErrorMessage"])
 
     put("connected", Connected="true")
+    # Plný snímek výslovně – předchozí klient (ConformU) po sobě nechává výřez 1×1.
+    put("readoutmode", ReadoutMode=0)
+    put("binx", BinX=1)
+    put("biny", BinY=1)
+    put("startx", StartX=0)
+    put("starty", StartY=0)
+    put("numx", NumX=get(base + "cameraxsize")["Value"])
+    put("numy", NumY=get(base + "cameraysize")["Value"])
     t_end = time.monotonic() + a.minutes * 60
     n, errors, flags_seen = 0, [], set()
     mb, dl_s = 0.0, 0.0
