@@ -35,7 +35,7 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from .backend import BackendSpec, CameraInfo, ExposureRequest
+from .backend import PICAMERA2, BackendSpec, CameraInfo, ExposureRequest
 from .frame import FrameRecord
 from .limits import LimitLayers, LimitSet
 from .raw import Roi
@@ -224,6 +224,16 @@ class CameraWorker:
         self.user_limits = dict(user_limits or {})
         self.allow_unverified = allow_unverified
         self.ctx = mp.get_context(mp_context)
+        if mp_context == "forkserver":
+            # Pomalé desky (Zero W): import numpy + picamera2 trvá ~5 s z ~9 s připojení. Forkserver
+            # si moduly načte jednou předem a kamerový proces vznikne forkem (připojení ~3 s).
+            # Chybějící modul (simulátor bez picamera2) forkserver tiše přeskočí.
+            preload = ["numpy", spec.target.split(":")[0]]
+            if spec.target == PICAMERA2:
+                preload += ["picamera2", "libcamera"]
+            self.ctx.set_forkserver_preload(preload)
+            from multiprocessing import forkserver
+            forkserver.ensure_running()
         self.ready_timeout = ready_timeout
         self.max_crash_restarts = max_crash_restarts
         self.dir = shm_dir()

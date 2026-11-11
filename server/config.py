@@ -35,6 +35,7 @@ class Config:
     user_limits: dict = field(default_factory=dict)   # mode_id → LimitSet
     json_block_bytes: int = 1 << 20
     release_previous_on_start: bool = False
+    start_method: str = "spawn"
     profile: str = ""
     profile_description: str = ""
     board_model: str = ""
@@ -121,6 +122,7 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
         allow_unverified=bool(cam.get("allow_unverified", False)),
         user_limits=_limits(cam.get("limits", {})),
         release_previous_on_start=bool(wrk.get("release_previous_on_start", False)),
+        start_method=str(wrk.get("start_method", "spawn")),
         profile=name, profile_description=str(prof.get("profile", {}).get("description", "")),
         board_model=model, path=path, overlay_path=overlay_path,
         max_exposure_s=float(cam.get("max_exposure_s", 0.0)),

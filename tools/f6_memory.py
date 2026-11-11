@@ -82,7 +82,8 @@ def main():
     release = bool(prof.get("worker", {}).get("release_previous_on_start", False))
 
     m0 = meminfo()
-    w = CameraWorker(BackendSpec(PICAMERA2, opts), release_previous_on_start=release)
+    w = CameraWorker(BackendSpec(PICAMERA2, opts), release_previous_on_start=release,
+                     mp_context=str(prof.get("worker", {}).get("start_method", "spawn")))
     t = time.monotonic()
     w.connect(timeout=120)
     connect_s = time.monotonic() - t

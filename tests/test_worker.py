@@ -292,6 +292,18 @@ class WorkerFaultTest(unittest.TestCase):
         finally:
             w.disconnect()
 
+    def test_forkserver_start_method(self):
+        w = CameraWorker(sim(), allow_unverified=True, mp_context="forkserver")
+        try:
+            for _ in range(2):                               # opakované připojení přes forkserver
+                w.connect(timeout=30)
+                rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
+                self.assertIsNotNone(rec)
+                w.disconnect()
+        finally:
+            w.disconnect()
+        self.assertEqual(shm_files(w), [])
+
     def test_user_limits(self):
         w = CameraWorker(sim(), allow_unverified=True,
                          user_limits={SMALL: LimitSet(Range(1000, 2_000_000), Range(1.0, 4.0))})

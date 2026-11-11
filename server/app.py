@@ -128,7 +128,8 @@ def build(cfg: config_mod.Config):
         opts = {k: v for k, v in opts.items() if k not in ("packed", "buffer_count", "preview_size")}
     worker = CameraWorker(BackendSpec(target, opts), user_limits=user_limits_from(cfg),
                           allow_unverified=cfg.allow_unverified,
-                          release_previous_on_start=cfg.release_previous_on_start)
+                          release_previous_on_start=cfg.release_previous_on_start,
+                          mp_context=cfg.start_method)
     device = AscomCamera(worker, name=cfg.name, driver_version=VERSION, unique_id=cfg.unique_id)
     device.overlay_path = cfg.overlay_path
     info = {"ServerName": "rpihq-alpaca", "Manufacturer": "rpihq-alpaca",
