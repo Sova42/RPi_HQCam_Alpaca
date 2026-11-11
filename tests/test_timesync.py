@@ -1,4 +1,4 @@
-"""F5: synchronizace času – stav NTP, korekce z klienta, použití v LastExposureStartTime, endpointy."""
+"""F5: time synchronization – NTP state, correction from the client, use in LastExposureStartTime, endpoints."""
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -39,7 +39,7 @@ class TimeSyncTest(unittest.TestCase):
         ts.set_offset(10.0, 0.01, "test")
         st = ts.status()
         self.assertEqual((st["mode"], st["applied_offset_s"]), ("ntp", 0.0))
-        self.assertIsNotNone(st["client_offset"])   # uložená, jen se nepoužívá
+        self.assertIsNotNone(st["client_offset"])   # stored, just not applied
 
     def test_rejects_nonsense(self):
         ts = TimeSync(runner=fake(False))
@@ -48,7 +48,7 @@ class TimeSyncTest(unittest.TestCase):
                 ts.set_offset(off, rtt, "x")
 
 
-@unittest.skipIf(ft is None, "falcon není nainstalován")
+@unittest.skipIf(ft is None, "falcon is not installed")
 class TimeEndpointTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -90,7 +90,7 @@ class TimeEndpointTest(unittest.TestCase):
         ds = {i["Name"]: i["Value"] for i in self.c.simulate_get(base + "devicestate").json["Value"]}
         stamp = datetime.strptime(ds["TimeStamp"], "%Y-%m-%dT%H:%M:%S.%f").replace(tzinfo=timezone.utc)
         self.assertAlmostEqual((stamp - datetime.now(timezone.utc)).total_seconds(), -120.5, delta=1)
-        self.assertIn("korekce", self.c.simulate_get("/setup").text)
+        self.assertIn("correction", self.c.simulate_get("/setup").text)
         self.assertEqual(self.c.simulate_delete("/api/rpihq/time").json["mode"], "unsynchronized")
         self.put(base + "numx", "NumX=4056")
         self.put(base + "numy", "NumY=3040")

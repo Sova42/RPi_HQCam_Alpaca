@@ -1,4 +1,4 @@
-"""Testy CameraWorker proti SimBackend v samostatném procesu."""
+"""CameraWorker tests against SimBackend in a separate process."""
 import glob
 import os
 import threading
@@ -78,8 +78,8 @@ class WorkerTest(unittest.TestCase):
         self.assertFalse(rec.pixels.flags.writeable)
         self.assertEqual(rec.requested_exposure_us, 300_000)
         self.assertLessEqual(abs(rec.exposure_us - 300_000), 60)
-        self.assertEqual(rec.gain, 2.0)   # 2,0 je kód registru přesně
-        self.assertEqual(rec.bayer_pattern, "BGGR")  # (10,20) sudé
+        self.assertEqual(rec.gain, 2.0)   # 2.0 is exactly a register code
+        self.assertEqual(rec.bayer_pattern, "BGGR")  # (10,20) even
         expected = synth_image(MODE, Roi(10, 20, 64, 48), rec.exposure_us, 2.0, fid)
         np.testing.assert_array_equal(rec.pixels, expected)
         self.assertGreater(rec.end_utc, rec.start_utc)
@@ -123,12 +123,12 @@ class WorkerTest(unittest.TestCase):
         s = self.w.snapshot()
         self.assertEqual(s.state, State.IDLE)
         self.assertFalse(s.image_ready)
-        # nová expozice ihned po abortu (proces se teprve restartuje)
+        # new exposure right after the abort (the process is still restarting)
         rec = self.expose(3000)
         self.assertNotEqual(self.w.child_pid(), pid)
         self.assertEqual(rec.requested_exposure_us, 3000)
         self.assertGreaterEqual(self.w.snapshot().restarts, 1)
-        self.assertFalse(self.w.abort_exposure())  # nic neběží
+        self.assertFalse(self.w.abort_exposure())  # nothing running
 
     def test_many_exposures_no_mixup(self):
         rois = [Roi(0, 0, 32, 16), Roi(5, 3, 17, 9), Roi(100, 200, 64, 64)]
@@ -185,7 +185,7 @@ class WorkerFaultTest(unittest.TestCase):
         w = worker(faults={"open_error": [1]})
         with self.assertRaises(NotConnectedError) as c:
             w.connect(timeout=30)
-        self.assertIn("simulovaná", str(c.exception))
+        self.assertIn("simulated", str(c.exception))
         self.assertEqual(w.snapshot().state, State.DISCONNECTED)
         w.disconnect()
 
@@ -198,7 +198,7 @@ class WorkerFaultTest(unittest.TestCase):
                 w.wait_frame(fid, 10)
             s = w.snapshot()
             self.assertEqual(s.state, State.ERROR)
-            self.assertIn("simulovaná", s.error)
+            self.assertIn("simulated", s.error)
             self.assertFalse(s.image_ready)
             rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
             self.assertEqual(rec.frame_id, 2)
@@ -218,8 +218,8 @@ class WorkerFaultTest(unittest.TestCase):
                 w.wait_frame(fid, 10)
             s = w.snapshot()
             self.assertEqual(s.state, State.ERROR)
-            self.assertIn("kód 17", s.error)
-            # poslední platný snímek zůstává, ale ImageReady je False
+            self.assertIn("code 17", s.error)
+            # the last valid frame remains, but ImageReady is False
             self.assertEqual(s.last_frame.frame_id, 1)
             self.assertFalse(s.image_ready)
             w.wait_state(lambda s: not s.restarting, 30)
@@ -251,7 +251,7 @@ class WorkerFaultTest(unittest.TestCase):
         self.assertEqual(shm_files(w), [])
 
     def test_rapid_connect_disconnect(self):
-        # ConformU: Connect/Disconnect rychle za sebou, i souběžně (regrese: dva supervisory)
+        # ConformU: Connect/Disconnect in quick succession, also concurrently (regression: two supervisors)
         w = worker()
         try:
             for _ in range(5):
@@ -262,7 +262,7 @@ class WorkerFaultTest(unittest.TestCase):
                     try:
                         f()
                     except NotConnectedError:
-                        pass   # connect přerušený souběžným disconnect – očekávané
+                        pass   # connect interrupted by a concurrent disconnect – expected
                 return run
 
             threads = [threading.Thread(target=quiet(f)) for f in (w.connect, w.disconnect, w.connect) * 3]
@@ -287,7 +287,7 @@ class WorkerFaultTest(unittest.TestCase):
             rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
             self.assertIs(w.snapshot().last_frame, rec)
             w.start_exposure(300_000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8))
-            self.assertIsNone(w.snapshot().last_frame)      # uvolněn hned při startu
+            self.assertIsNone(w.snapshot().last_frame)      # released right at start
             w.wait_state(lambda s: s.image_ready, 10)
         finally:
             w.disconnect()
@@ -295,7 +295,7 @@ class WorkerFaultTest(unittest.TestCase):
     def test_forkserver_start_method(self):
         w = CameraWorker(sim(), allow_unverified=True, mp_context="forkserver")
         try:
-            for _ in range(2):                               # opakované připojení přes forkserver
+            for _ in range(2):                               # repeated connect through the forkserver
                 w.connect(timeout=30)
                 rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
                 self.assertIsNotNone(rec)
@@ -307,26 +307,26 @@ class WorkerFaultTest(unittest.TestCase):
     def test_keep_open_standby(self):
         w = CameraWorker(sim(open_s=0.5), allow_unverified=True, keep_open=True)
         try:
-            w.prewarm()                                      # otevření do zálohy: navenek odpojeno
+            w.prewarm()                                      # open into standby: disconnected from outside
             self.assertFalse(w.snapshot().connected)
             with self.assertRaises(NotConnectedError):
                 w.start_exposure(1000, 1.0, mode_id=SMALL)
-            w.connect(timeout=30)                            # počká na dootevření
+            w.connect(timeout=30)                            # waits for the open to finish
             pid = w.child_pid()
             rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
             self.assertIsNotNone(rec)
-            w.disconnect()                                   # proces zůstává, relace končí
+            w.disconnect()                                   # the process stays, the session ends
             s = w.snapshot()
             self.assertEqual(s.state, State.DISCONNECTED)
             self.assertFalse(s.image_ready)
             self.assertIsNone(s.last_frame)
             self.assertEqual(w.child_pid(), pid)
             t0 = time.monotonic()
-            w.connect(timeout=30)                            # okamžitě, bez otevírání kamery
+            w.connect(timeout=30)                            # immediately, without opening the camera
             self.assertLess(time.monotonic() - t0, 0.3)
             self.assertEqual(w.child_pid(), pid)
             self.assertIsNone(w.snapshot().last_frame)
-            # odpojení během expozice: přerušení, nový proces v záloze, další relace funguje
+            # disconnect during an exposure: abort, new process in standby, the next session works
             w.start_exposure(5_000_000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8))
             w.wait_state(lambda s: s.state == State.EXPOSING, 10)
             w.disconnect()
@@ -357,7 +357,7 @@ class WorkerFaultTest(unittest.TestCase):
         w = CameraWorker(sim(include_probed=False))
         w.connect(timeout=30)
         try:
-            # simulátor bez include_probed nabízí jen ověřený plný režim
+            # the simulator without include_probed offers only the verified modes
             self.assertEqual([m.id for m in w.snapshot().info.sensor.modes], ["2028x1520_12bit", "4056x3040_12bit"])
             with self.assertRaises(KeyError):
                 w.start_exposure(1000, 1.0, mode_id=SMALL)

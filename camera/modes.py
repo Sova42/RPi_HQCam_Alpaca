@@ -1,8 +1,8 @@
-"""Deskriptory režimů senzoru (z ``modes/imx477.json``, F1) a Bayerova fáze.
+"""Sensor mode descriptors (from ``modes/imx477.json``, F1) and the Bayer phase.
 
-Všechny souřadnice jsou v pixelech režimu (po binningu senzoru), počátek vlevo
-nahoře, řádek = y, sloupec = x. Vzor Bayer je zapsán jako čtyři písmena v pořadí
-(0,0) (0,1) (1,0) (1,1), tj. ``BGGR`` = modrá v (x=0, y=0), červená v (x=1, y=1).
+All coordinates are in mode pixels (after sensor binning), origin at the top
+left, row = y, column = x. The Bayer pattern is written as four letters in the order
+(0,0) (0,1) (1,0) (1,1), i.e. ``BGGR`` = blue at (x=0, y=0), red at (x=1, y=1).
 """
 from __future__ import annotations
 
@@ -19,23 +19,23 @@ BAYER_PATTERNS = ("RGGB", "GRBG", "GBRG", "BGGR")
 
 
 def bayer_for_roi(pattern: str, x: int, y: int) -> str:
-    """Vzor Bayer výřezu začínajícího na (x, y) v souřadnicích režimu."""
+    """Bayer pattern of a crop starting at (x, y) in mode coordinates."""
     if pattern not in BAYER_PATTERNS:
-        raise ValueError(f"neznámý vzor Bayer {pattern!r}")
+        raise ValueError(f"unknown Bayer pattern {pattern!r}")
     grid = [[pattern[0], pattern[1]], [pattern[2], pattern[3]]]
     return "".join(grid[(y + dy) % 2][(x + dx) % 2] for dy in (0, 1) for dx in (0, 1))
 
 
 def ascom_bayer_offsets(pattern: str) -> tuple[int, int]:
-    """(BayerOffsetX, BayerOffsetY) pro ASCOM ``SensorType=RGGB``: poloha červeného pixelu."""
+    """(BayerOffsetX, BayerOffsetY) for ASCOM ``SensorType=RGGB``: position of the red pixel."""
     i = pattern.index("R")
     return i % 2, i // 2
 
 
 @dataclass(frozen=True)
 class RawFormat:
-    format: str          # např. SBGGR12 / SBGGR12_CSI2P
-    stride: int          # bajtů na řádek včetně paddingu
+    format: str          # e.g. SBGGR12 / SBGGR12_CSI2P
+    stride: int          # bytes per row including padding
     frame_size: int
     packed: bool
 
@@ -50,15 +50,15 @@ class ModeInfo:
     black_level: int
     readout: str
     sensor_crop: tuple[int, int, int, int]
-    bayer_pattern: str            # vzor celého snímku při výchozí orientaci (identity)
+    bayer_pattern: str            # pattern of the whole frame in the default orientation (identity)
     status: str                   # probed | verified
-    backend_limits: LimitSet      # limity, které hlásí libcamera / režim
-    verified_limits: LimitSet | None   # rozsah doložený měřením (F1); None = neověřeno
+    backend_limits: LimitSet      # limits reported by libcamera / the mode
+    verified_limits: LimitSet | None   # range backed by measurement (F1); None = unverified
     formats: dict = field(default_factory=dict, compare=False, hash=False)
 
     @property
     def bin_factor(self) -> int:
-        """Binning senzoru (readout „2x2 bin…“ → 2), jinak 1."""
+        """Sensor binning (readout "2x2 bin…" → 2), otherwise 1."""
         r = self.readout.lower()
         return 2 if "2x2 bin" in r else 1
 
@@ -72,8 +72,8 @@ class ModeInfo:
 
 @dataclass(frozen=True)
 class GainModel:
-    """Kvantizace analogového gainu registrem senzoru (IMX477: code = int(1024 − 1024/g))."""
-    base: int = 0              # 0 = bez kvantizace
+    """Analogue gain quantization by the sensor register (IMX477: code = int(1024 − 1024/g))."""
+    base: int = 0              # 0 = no quantization
     max_code: int = 0
 
     def quantize(self, gain: float) -> float:
@@ -83,11 +83,11 @@ class GainModel:
         return self.base / (self.base - max(code, 0))
 
     def request_value(self, gain: float) -> float:
-        """Hodnota AnalogueGain posílaná senzoru: střed kroku registru místo jeho dolní hrany.
+        """AnalogueGain value sent to the sensor: the middle of the register step instead of its lower edge.
 
-        Přesná hodnota kroku (např. 1024/586 = 1,7474) leží na hraně; ovladač senzoru počítá
-        kód ve float32 a hranu zaokrouhlí o krok níž (1,7445) → snímek by neodpovídal požadavku.
-        Střed kroku dá vždy stejný kód jako ``quantize``. Poslední krok se posouvá jen nepatrně (strop rozsahu)."""
+        The exact step value (e.g. 1024/586 = 1.7474) lies on the edge; the sensor driver computes
+        the code in float32 and rounds the edge one step lower (1.7445) → the frame would not match the request.
+        The middle of the step always gives the same code as ``quantize``. The last step is shifted only slightly (range ceiling)."""
         if not self.base:
             return float(gain)
         code = max(min(int(self.base - self.base / gain + 1e-6), self.max_code), 0)
@@ -108,7 +108,7 @@ class SensorDescription:
     gain_targets: tuple[float, ...] = ()
 
     def gain_steps(self, lo: float, hi: float) -> tuple[float, ...]:
-        """Skutečné (kvantované) hodnoty gainu pro ASCOM ``Gains`` v rozsahu lo–hi, bez duplicit."""
+        """Actual (quantized) gain values for ASCOM ``Gains`` in the range lo–hi, without duplicates."""
         out = []
         for t in self.gain_targets or (1.0,):
             g = self.gain_model.quantize(t)

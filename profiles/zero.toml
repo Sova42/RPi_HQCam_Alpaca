@@ -1,6 +1,6 @@
-# Raspberry Pi Zero W (původní, 512 MB, ARMv6) – okrajová varianta, neověřeno (F6)
+# Raspberry Pi Zero W (original, 512 MB, ARMv6) – edge variant, unverified (F6)
 [profile]
-description = "Zero W: jako zero2; podpora jen po ověření plného RAW v 512 MB"
+description = "Zero W: like zero2; supported only after verifying full RAW in 512 MB"
 match = ["Zero W", "Zero Rev"]
 
 [camera.options]
@@ -10,8 +10,8 @@ preview_size = [320, 240]
 
 [worker]
 release_previous_on_start = true
-start_method = "forkserver"          # předem načtené numpy + picamera2: připojení ~3 s místo ~10 s
-keep_open = true                     # kamera otevřená i po odpojení klienta: připojení okamžitě (SharpCap timeout)
+start_method = "forkserver"          # numpy + picamera2 preloaded: connect ~3 s instead of ~10 s
+keep_open = true                     # camera stays open after the client disconnects: instant connect (SharpCap timeout)
 
 [server]
 json_block_bytes = 131072

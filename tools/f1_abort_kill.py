@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""F1: abort zabitím izolovaného kamerového procesu. JSON na stdout.
+"""F1: abort by killing an isolated camera process. JSON to stdout.
 
-Podproces spustí dlouhou expozici; po --abort-after s dostane SIGKILL (nebo
-SIGTERM). Měří se doba do jeho ukončení, doba do znovuotevření kamery v novém
-procesu a výsledek další krátké expozice (správná metadata, čerstvý obraz).
+A subprocess starts a long exposure; after --abort-after s it receives SIGKILL (or
+SIGTERM). Measured: time until it exits, time until the camera is reopened in a new
+process, and the result of a following short exposure (correct metadata, fresh image).
 
   f1_abort_kill.py [--long-us 60000000] [--abort-after 5] [--signal KILL|TERM] [--repeat 3]
 """

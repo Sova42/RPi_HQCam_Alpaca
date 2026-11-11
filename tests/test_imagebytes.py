@@ -1,4 +1,4 @@
-"""F4: ImageBytes – hlavička, shoda s JSON bit po bitu, chyby, vyjednání přes Accept."""
+"""F4: ImageBytes – header, bit-for-bit match with JSON, errors, negotiation via Accept."""
 import json
 import struct
 import time
@@ -38,21 +38,21 @@ class HeaderTest(unittest.TestCase):
         self.assertEqual((d["ClientTransactionID"], d["ServerTransactionID"]), (0xFFFFFFFF, 0x80000000))
 
     def test_x_major_and_blocks(self):
-        px = np.arange(3 * 5, dtype=np.uint16).reshape(3, 5)   # výška 3, šířka 5
-        for block in (1, 6, 1 << 20):                          # i blok menší než sloupec
+        px = np.arange(3 * 5, dtype=np.uint16).reshape(3, 5)   # height 3, width 5
+        for block in (1, 6, 1 << 20):                          # also a block smaller than a column
             n, it = ib.image_response(px, 1, 2, block_bytes=block)
             data = b"".join(it)
             self.assertEqual(n, len(data))
             body = np.frombuffer(data[44:], "<u2")
-            np.testing.assert_array_equal(body, px.T.ravel())  # y se mění nejrychleji
+            np.testing.assert_array_equal(body, px.T.ravel())  # y changes fastest
             hd, back = ib.decode(data)
             np.testing.assert_array_equal(back, px)
 
     def test_error(self):
-        data = ib.error_response(0x40B, "žádný snímek", 5, 6)
+        data = ib.error_response(0x40B, "no image", 5, 6)
         hd, msg = ib.decode(data)
         self.assertEqual((hd["ErrorNumber"], hd["ClientTransactionID"], hd["DataStart"], msg),
-                         (0x40B, 5, 44, "žádný snímek"))
+                         (0x40B, 5, 44, "no image"))
 
     def test_accept(self):
         self.assertTrue(ib.accepts_imagebytes("application/imagebytes"))
@@ -62,7 +62,7 @@ class HeaderTest(unittest.TestCase):
         self.assertFalse(ib.accepts_imagebytes(None))
 
 
-@unittest.skipIf(ft is None, "falcon není nainstalován")
+@unittest.skipIf(ft is None, "falcon is not installed")
 class ServerImageBytesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -99,7 +99,7 @@ class ServerImageBytesTest(unittest.TestCase):
         return self.c.simulate_get(BASE + member, params=q, headers=IB)
 
     def test_roi_matches_json_and_axes(self):
-        self.roi(3, 5, 7, 4)   # nesouměrné: šířka 7, výška 4
+        self.roi(3, 5, 7, 4)   # asymmetric: width 7, height 4
         try:
             self.expose()
             r = self.get_ib(ctid=4242)
@@ -113,9 +113,9 @@ class ServerImageBytesTest(unittest.TestCase):
             self.assertEqual(len(r.content), 44 + 7 * 4 * 2)
             js = np.array(json.loads(self.c.simulate_get(BASE + "imagearray").content)["Value"])
             self.assertEqual(js.shape, (7, 4))
-            np.testing.assert_array_equal(px, js.T)                      # bit po bitu
+            np.testing.assert_array_equal(px, js.T)                      # bit for bit
             np.testing.assert_array_equal(px, self.worker.snapshot().last_frame.pixels)
-            # ImageArrayVariant přes ImageBytes totéž
+            # ImageArrayVariant over ImageBytes the same
             np.testing.assert_array_equal(ib.decode(self.get_ib("imagearrayvariant").content)[1], px)
         finally:
             self.roi(0, 0, 4056, 3040)
@@ -127,24 +127,24 @@ class ServerImageBytesTest(unittest.TestCase):
         hd, px = ib.decode(r.content)
         js = np.array(json.loads(self.c.simulate_get(BASE + "imagearray").content)["Value"], dtype=np.uint16)
         np.testing.assert_array_equal(px, js.T)
-        # značky v rozích: vlevo nahoře 64 px (3000), vpravo nahoře 32 px (2000), vlevo dole 16 px (1000)
+        # corner markers: top left 64 px (3000), top right 32 px (2000), bottom left 16 px (1000)
         self.assertEqual((int(px[0, 0]), int(px[0, 4055]), int(px[3039, 0])), (3000, 2000, 1000))
         self.assertLess(int(px[3039, 4055]), 1000)
 
     def test_error_as_json(self):
         self.put("connected", "Connected=false")
-        self.put("connected", "Connected=true")         # nová relace bez snímku
+        self.put("connected", "Connected=true")         # new session without an image
         r = self.get_ib(ctid=9)
         self.assertEqual(r.status_code, 200)
-        self.assertTrue(r.headers["content-type"].startswith("application/json"))   # chyby vždy JSON
+        self.assertTrue(r.headers["content-type"].startswith("application/json"))   # errors always JSON
         self.assertEqual((r.json["ErrorNumber"], r.json["ClientTransactionID"]), (0x40B, 9))
-        self.assertIn("snímek", r.json["ErrorMessage"])
-        # bez Accept zůstává JSON
+        self.assertIn("image", r.json["ErrorMessage"])
+        # without Accept it stays JSON
         self.assertEqual(self.c.simulate_get(BASE + "imagearray").json["ErrorNumber"], 0x40B)
-        # ImageBytes jen pro ImageArray – ostatní členy JSON
+        # ImageBytes only for ImageArray – other members JSON
         r = self.c.simulate_get(BASE + "cameraxsize", headers=IB)
         self.assertEqual(r.json["Value"], 4056)
-        # chyba protokolu zůstává HTTP 400
+        # a protocol error stays HTTP 400
         self.assertEqual(self.c.simulate_get(BASE + "imagearray", params={"ClientID": "x"}, headers=IB).status_code, 400)
 
 

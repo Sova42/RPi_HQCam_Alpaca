@@ -1,16 +1,16 @@
-"""Simulační backend se syntetickým nesouměrným obrazem.
+"""Simulation backend with a synthetic asymmetric image.
 
-Obraz je deterministický: hodnota pixelu závisí jen na (x, y) v souřadnicích
-režimu, na frame_id, seed a parametrech expozice – výřez ROI je proto přesně
-výřezem plného snímku a test může očekávaný obraz kdykoli spočítat znovu.
+The image is deterministic: a pixel value depends only on (x, y) in mode
+coordinates, on frame_id, seed and exposure parameters – an ROI crop is therefore exactly
+a crop of the full frame and a test can recompute the expected image at any time.
 
-Obsah (12bit stupnice, pro 8/10 bit posunuto):
-* černá úroveň režimu + šum (hash souřadnic → přibližně normální rozdělení),
-* signál ∝ expozice × gain × barevný kanál (Bayer BGGR: R nejjasnější, B nejtmavší)
-  × gradient (zleva doprava 0,5 → 1,5, shora dolů 1 → 1,25),
-* značky v rozích různé velikosti (vlevo nahoře 64 px, vpravo nahoře 32 px,
-  vlevo dole 16 px, vpravo dole nic) → odhalí převrácení i záměnu os,
-* horké pixely na pevných souřadnicích.
+Content (12-bit scale, shifted for 8/10 bit):
+* mode black level + noise (coordinate hash → approximately normal distribution),
+* signal ∝ exposure × gain × colour channel (Bayer BGGR: R brightest, B darkest)
+  × gradient (left to right 0.5 → 1.5, top to bottom 1 → 1.25),
+* corner markers of different sizes (top left 64 px, top right 32 px,
+  bottom left 16 px, bottom right none) → reveal flipping and axis swaps,
+* hot pixels at fixed coordinates.
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from .modes import ModeInfo, load_sensor
 from .raw import Roi
 
 _CHANNEL_GAIN = {"R": 2.6, "G": 1.0, "B": 0.35}
-MARKERS = (  # (roh, velikost, hodnota ve 12 bit)
+MARKERS = (  # (corner, size, value in 12 bit)
     ("tl", 64, 3000), ("tr", 32, 2000), ("bl", 16, 1000))
-FLUX_ADU_S = 100.0  # G kanál uprostřed, gain 1, 12 bit
+FLUX_ADU_S = 100.0  # G channel in the centre, gain 1, 12 bit
 
 
 def _hash32(ys: np.ndarray, xs: np.ndarray, key: int) -> np.ndarray:
@@ -109,7 +109,7 @@ class SimBackend(CameraBackend):
     def open(self) -> CameraInfo:
         time.sleep(self.open_s)
         if "open_error" in self.faults:
-            raise BackendError("simulovaná chyba otevření")
+            raise BackendError("simulated open error")
         self.is_open = True
         return CameraInfo(backend=self.name, sensor=self.sensor, transform="identity",
                           versions={"sim": "1"}, has_temperature=self.temperature_c is not None,
@@ -119,7 +119,7 @@ class SimBackend(CameraBackend):
         self.is_open = False
 
     def actual_exposure_us(self, mode: ModeInfo, exposure_us: int) -> int:
-        """Kvantizace na dobu řádku jako u skutečného senzoru (skutečná ≤ požadovaná)."""
+        """Quantization to the line time like a real sensor (actual ≤ requested)."""
         line_us = 1e6 / (self._fps(mode) * mode.height)
         q = int(exposure_us // line_us * line_us)
         return max(q, int(mode.backend_limits.exposure_us.lo))
@@ -138,16 +138,16 @@ class SimBackend(CameraBackend):
 
     def expose(self, req: ExposureRequest, alloc, phase) -> CaptureMeta:
         if not self.is_open:
-            raise BackendError("kamera není otevřená")
+            raise BackendError("camera is not open")
         mode = self.sensor.mode(req.mode_id)
         req.roi.validate(mode.width, mode.height)
         t0 = time.monotonic()
         actual = self.actual_exposure_us(mode, req.exposure_us)
         phase("exposing", wall_ns=time.time_ns())
         if req.frame_id in self.faults.get("error_on", ()):
-            raise BackendError(f"simulovaná chyba expozice (snímek {req.frame_id})")
+            raise BackendError(f"simulated exposure error (frame {req.frame_id})")
         if req.frame_id in self.faults.get("hang_on", ()):
-            time.sleep(3600)        # zaseknutá kamera (test watchdogu workeru)
+            time.sleep(3600)        # hung camera (worker watchdog test)
         if req.frame_id in self.faults.get("crash_on", ()):
             self._sleep(actual / 2e6, req.frame_id)
             os._exit(17)

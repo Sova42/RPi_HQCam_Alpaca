@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""F0: kontrola prostředí na RPi. Vypíše JSON na stdout.
+"""F0: environment check on the RPi. Prints JSON to stdout.
 
-Návratový kód 0 = splněno kritérium F0 (rpicam-hello vidí kameru a Picamera2
-jde importovat a vidí kameru), 1 = nesplněno. Nikdy neotevírá kameru.
+Exit code 0 = F0 criterion met (rpicam-hello sees the camera and Picamera2
+can be imported and sees the camera), 1 = not met. Never opens the camera.
 """
 import grp
 import importlib.metadata as md
@@ -71,7 +71,7 @@ def py_versions():
 def rpicam_cameras():
     exe = shutil.which("rpicam-hello")
     if not exe:
-        return {"ok": False, "error": "rpicam-hello nenalezen"}
+        return {"ok": False, "error": "rpicam-hello not found"}
     rc, out = run([exe, "--list-cameras"])
     cams = re.findall(r"^\s*(\d+)\s*:\s*(\S+)\s*\[(\d+)x(\d+)\s+(\d+)-bit\s+(\w+)\]", out, re.M)
     return {
@@ -87,7 +87,7 @@ def rpicam_cameras():
 def picamera2_info():
     os.environ.setdefault("LIBCAMERA_LOG_LEVELS", "*:WARN")
     try:
-        from picamera2 import Picamera2  # noqa: import kontroluje dostupnost
+        from picamera2 import Picamera2  # noqa: the import checks availability
     except Exception as e:  # pragma: no cover - diagnostika
         return {"ok": False, "error": f"{type(e).__name__}: {e}"}
     try:

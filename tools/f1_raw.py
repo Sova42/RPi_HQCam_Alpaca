@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""F1: pořízení RAW snímku a kontrola formátu. JSON na stdout.
+"""F1: capture of a RAW frame and format check. JSON to stdout.
 
-Pro zvolený režim pořídí snímek ve variantě unpacked i packed (každá zvlášť
-nakonfigurovaná, stejná expozice), ručně rozbalí packed CSI2P a porovná obsah.
-Hlásí stride, padding, rozsah hodnot, využité bity (detekce posunu) a metadata.
+For the chosen mode it captures a frame in both the unpacked and packed variant (each configured
+separately, same exposure), unpacks packed CSI2P manually and compares the content.
+Reports stride, padding, value range, used bits (shift detection) and metadata.
 
   f1_raw.py [--size 4056x3040] [--bits 12] [--exp-us 10000] [--gain 1.0]
             [--hflip 0|1 --vflip 0|1] [--save out/prefix]
@@ -22,7 +22,7 @@ from picamera2 import Picamera2  # noqa: E402
 
 
 def unpack_csi2p(buf, width, height, bits, stride):
-    """Rozbalí MIPI CSI-2 packed (10/12 bit) na uint16 bez posunu bitů."""
+    """Unpack MIPI CSI-2 packed (10/12 bit) to uint16 without a bit shift."""
     rows = buf.reshape(height, stride)
     if bits == 12:
         n = width * 3 // 2
@@ -71,7 +71,7 @@ def capture(cam, args, fmt, size, transform):
     cam.start()
     t0 = time.monotonic()
     tries = []
-    # čerstvý snímek: čekáme, až metadata odpovídají požadavku (ne sleep)
+    # fresh frame: wait until the metadata match the request (not sleep)
     for i in range(20):
         req = cam.capture_request()
         md = req.get_metadata()
@@ -140,7 +140,7 @@ def main():
             "identical": bool((d == 0).all()),
             "mean_diff": round(float(d.mean()), 4), "max_abs_diff": int(np.abs(d).max()),
             "ratio_of_means": round(float(a.mean() / max(b.mean(), 1e-9)), 4),
-            "note": "dva různé snímky – shoda jen statistická, ne bitová",
+            "note": "two different frames – match only statistical, not bitwise",
         }
     json.dump(out, sys.stdout, indent=1, ensure_ascii=False)
     print()

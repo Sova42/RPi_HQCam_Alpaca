@@ -1,7 +1,7 @@
-"""Neměnný záznam snímku – jediná věc, kterou HTTP vrstva čte.
+"""Immutable frame record – the only thing the HTTP layer reads.
 
-Pixely jsou pole jen pro čtení (``writeable=False``), záznam se po vytvoření
-nemění a čtení ho nespotřebuje: opakované stažení vrací tatáž data.
+Pixels are a read-only array (``writeable=False``), the record does not change
+after creation and reading does not consume it: repeated downloads return the same data.
 """
 from __future__ import annotations
 
@@ -20,25 +20,25 @@ _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
 def ns_to_utc(ns: int) -> datetime:
-    """Unixový čas v ns → UTC datetime (přesně na µs, bez zaokrouhlení přes float)."""
+    """Unix time in ns → UTC datetime (exact to µs, no rounding through float)."""
     return _EPOCH + timedelta(microseconds=int(ns) // 1000)
 
 
 @dataclass(frozen=True, eq=False)
 class FrameRecord:
     frame_id: int
-    pixels: np.ndarray            # uint16, tvar (height, width), jen pro čtení
+    pixels: np.ndarray            # uint16, shape (height, width), read-only
     mode_id: str
-    roi: Roi                      # v souřadnicích režimu
+    roi: Roi                      # in mode coordinates
     bit_depth: int
     max_adu: int
     black_level: int
-    bayer_pattern: str            # vzor tohoto výřezu (pixel (0,0) obrazu)
-    sensor_bayer_pattern: str     # vzor celého režimu
+    bayer_pattern: str            # pattern of this crop (pixel (0,0) of the image)
+    sensor_bayer_pattern: str     # pattern of the whole mode
     requested_exposure_us: int
     requested_gain: float
-    exposure_us: int              # skutečná (z metadat)
-    gain: float                   # skutečný (z metadat)
+    exposure_us: int              # actual (from metadata)
+    gain: float                   # actual (from metadata)
     light: bool
     start_utc: datetime           # FrameWallClock − ExposureTime
     end_utc: datetime             # FrameWallClock
@@ -58,13 +58,13 @@ class FrameRecord:
 
     @property
     def bayer_offsets(self) -> tuple[int, int]:
-        """ASCOM (BayerOffsetX, BayerOffsetY) vůči RGGB pro celý senzor (nezávislé na ROI)."""
+        """ASCOM (BayerOffsetX, BayerOffsetY) relative to RGGB for the whole sensor (independent of ROI)."""
         return ascom_bayer_offsets(self.sensor_bayer_pattern)
 
     @classmethod
     def build(cls, req: ExposureRequest, meta: CaptureMeta, pixels: np.ndarray, mode: ModeInfo) -> "FrameRecord":
         if pixels.shape != req.roi.shape or pixels.dtype != np.uint16:
-            raise ValueError(f"pixely {pixels.shape}/{pixels.dtype} neodpovídají ROI {req.roi}")
+            raise ValueError(f"pixels {pixels.shape}/{pixels.dtype} do not match ROI {req.roi}")
         pixels.flags.writeable = False
         end = ns_to_utc(meta.end_wallclock_ns)
         start = ns_to_utc(meta.end_wallclock_ns - meta.exposure_us * 1000)
@@ -80,7 +80,7 @@ class FrameRecord:
             timings=MappingProxyType(dict(meta.timings)), metadata=MappingProxyType(dict(meta.metadata)))
 
     def summary(self) -> dict:
-        """Metadata bez pixelů (pro JSON / diagnostiku)."""
+        """Metadata without pixels (for JSON / diagnostics)."""
         return {
             "frame_id": self.frame_id, "mode_id": self.mode_id,
             "roi": [self.roi.x, self.roi.y, self.roi.width, self.roi.height],

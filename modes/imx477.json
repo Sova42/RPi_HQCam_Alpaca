@@ -34,7 +34,7 @@
  "orientation": {
   "identity_transform_bayer": "BGGR",
   "hvflip_bayer": "RGGB",
-  "note": "Rotation=180: libcamera při identity transform kompenzuje otočení senzoru; shodné s rpicam-still/DNG",
+  "note": "Rotation=180: with the identity transform libcamera compensates the sensor rotation; same as rpicam-still/DNG",
   "default_transform": "identity",
   "bayer_verified": "color test 2026-11-08 (red flat field)",
   "ascom": {
@@ -348,7 +348,7 @@
      1.0,
      22.2608699798584
     ],
-    "source": "F7 2026-11-09: tools/f7_mode_check.py – horké pixely ve tmě: 31/48 přesně na pozici binningu stejné barvy, 0 posunutých (17 opraveno senzorem), fáze BGGR; expozice 56 µs, 1 ms, 1 s, 10 s, 60 s, 200 s, 600 s bez starého snímku (docs/f7/)"
+    "source": "F7 2026-11-09: tools/f7_mode_check.py – hot pixels in the dark: 31/48 exactly at the same-colour binning position, 0 shifted (17 corrected by the sensor), phase BGGR; exposures 56 µs, 1 ms, 1 s, 10 s, 60 s, 200 s, 600 s without a stale frame (docs/f7/)"
    }
   },
   {
@@ -429,7 +429,7 @@
      1.0,
      22.2608699798584
     ],
-    "source": "F1 2026-11-08: expozice 110 µs – 600 s (f1_exp_*.jsonl), gain v metadatech přesně"
+    "source": "F1 2026-11-08: exposure 110 µs – 600 s (f1_exp_*.jsonl), gain in metadata exact"
    }
   },
   {
@@ -614,8 +614,8 @@
   "base": 1024,
   "max_code": 978,
   "formula": "code = int(base - base/gain), gain_actual = base/(base - code)",
-  "verified": "F3 2026-11-09: tools/f3_gain_sweep.py 1,0–22,25 po 0,05 (426 bodů) – shoda se vzorcem ve všech bodech",
-  "note": "první snímek po otevření kamery (před prvním configure) ořízne gain na 16,0 → backend dělá zahřívací snímek"
+  "verified": "F3 2026-11-09: tools/f3_gain_sweep.py 1.0–22.25 in steps of 0.05 (426 points) – matches the formula at all points",
+  "note": "the first frame after opening the camera (before the first configure) clips gain to 16.0 → the backend takes a warm-up frame"
  },
  "gain_steps": {
   "targets": [
@@ -640,6 +640,6 @@
    20,
    22.2608699798584
   ],
-  "note": "ASCOM Gains: každý cíl se převede na nejbližší nižší kód registru (GainModel); položka = skutečný gain. Rozhodnutí uživatele 9. 11. 2026: gain jako seznam Gains."
+  "note": "ASCOM Gains: each target is converted to the nearest lower register code (GainModel); item = actual gain. User decision 2026-11-09: gain as a Gains list."
  }
 }

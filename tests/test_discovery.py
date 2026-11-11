@@ -1,4 +1,4 @@
-"""Discovery: odpověď {"AlpacaPort": port} na alpacadiscovery1, ignorování jiných dat."""
+"""Discovery: reply {"AlpacaPort": port} to alpacadiscovery1, other data ignored."""
 import json
 import socket
 import unittest
@@ -12,13 +12,13 @@ class DiscoveryTest(unittest.TestCase):
         try:
             s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             s.settimeout(2)
-            s.sendto(b"nesmysl", ("127.0.0.1", d.port))
+            s.sendto(b"nonsense", ("127.0.0.1", d.port))
             s.sendto(b"alpacadiscovery1", ("127.0.0.1", d.port))
             data, _ = s.recvfrom(1024)
             self.assertEqual(json.loads(data), {"AlpacaPort": 11111})
             s.settimeout(0.3)
             with self.assertRaises(socket.timeout):
-                s.recvfrom(1024)   # na "nesmysl" se neodpovídá
+                s.recvfrom(1024)   # no reply to "nonsense"
         finally:
             d.close()
 

@@ -1,4 +1,4 @@
-"""Protokolové testy Alpaca serveru (falcon.testing) proti simulátoru."""
+"""Alpaca server protocol tests (falcon.testing) against the simulator."""
 import json
 import time
 import unittest
@@ -23,7 +23,7 @@ BASE = "/api/v1/camera/0/"
 FORM = {"Content-Type": "application/x-www-form-urlencoded"}
 
 
-@unittest.skipIf(ft is None, "falcon není nainstalován")
+@unittest.skipIf(ft is None, "falcon is not installed")
 class AlpacaTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -40,7 +40,7 @@ class AlpacaTest(unittest.TestCase):
     def setUp(self):
         self.connect(True)
 
-    # pomocné
+    # helpers
     def get(self, member, **q):
         r = self.client.simulate_get(BASE + member, params=q or None)
         return r
@@ -73,7 +73,7 @@ class AlpacaTest(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.02)
 
-    # -------- protokol
+    # -------- protocol
     def test_transaction_ids(self):
         d = self.ok(self.get("name", ClientID=7, ClientTransactionID=4242))
         self.assertEqual(d["ClientTransactionID"], 4242)
@@ -81,7 +81,7 @@ class AlpacaTest(unittest.TestCase):
         s2 = self.ok(self.get("name"))["ServerTransactionID"]
         self.assertGreater(s2, s1)
         self.assertEqual(self.ok(self.get("name"))["ClientTransactionID"], 0)
-        # GET: jména parametrů bez ohledu na velikost písmen
+        # GET: case-insensitive parameter names
         self.assertEqual(self.ok(self.get("name", clienttransactionid=9))["ClientTransactionID"], 9)
         for bad in ("-1", "abc", "4294967296"):
             self.assertEqual(self.get("name", ClientTransactionID=bad).status_code, 400)
@@ -114,7 +114,7 @@ class AlpacaTest(unittest.TestCase):
         self.assertEqual(self.client.simulate_get("/setup").status_code, 200)
         self.assertIn("RPi HQ", self.client.simulate_get("/setup/v1/camera/0/setup").text)
 
-    # -------- připojení
+    # -------- connection
     def test_not_connected(self):
         self.connect(False)
         try:
@@ -142,7 +142,7 @@ class AlpacaTest(unittest.TestCase):
             self.assertLess(time.monotonic(), deadline)
             time.sleep(0.02)
 
-    # -------- vlastnosti
+    # -------- properties
     def test_static_properties(self):
         v = self.value
         self.assertEqual((v("cameraxsize"), v("cameraysize")), (4056, 3040))
@@ -232,20 +232,20 @@ class AlpacaTest(unittest.TestCase):
 
     def test_no_image_before_exposure(self):
         self.connect(False)
-        self.worker._last = None  # čistý stav pro test
+        self.worker._last = None  # clean state for the test
         self.connect(True)
         self.assertFalse(self.value("imageready"))
         self.err(self.get("imagearray"), 0x40B)
         self.err(self.get("lastexposureduration"), 0x40B)
-        self.ok(self.put("abortexposure"))   # bez expozice nesmí selhat
+        self.ok(self.put("abortexposure"))   # must not fail without an exposure
 
-    # -------- expozice a obraz
+    # -------- exposure and image
     def test_exposure_and_imagearray(self):
         self.ok(self.put("startx", StartX=11))
         self.ok(self.put("starty", StartY=6))
         self.ok(self.put("numx", NumX=7))
         self.ok(self.put("numy", NumY=5))
-        self.ok(self.put("gain", Gain=5))      # 2.50x → skutečně 1024/410
+        self.ok(self.put("gain", Gain=5))      # 2.50x → actually 1024/410
         try:
             self.ok(self.put("startexposure", Duration=0.2, Light="false"))
             self.err(self.put("startexposure", Duration=0.2, Light="true"), 0x40B)
@@ -264,13 +264,13 @@ class AlpacaTest(unittest.TestCase):
             arr = np.array(d["Value"])
             self.assertEqual(arr.shape, (7, 5))   # X-major: [x][y]
             rec = self.worker.snapshot().last_frame
-            self.assertAlmostEqual(rec.requested_gain, 1024 / 410, places=9)   # položka Gains = kód registru
+            self.assertAlmostEqual(rec.requested_gain, 1024 / 410, places=9)   # Gains item = register code
             self.assertEqual(rec.gain, rec.requested_gain)
             self.assertFalse(rec.light)
             np.testing.assert_array_equal(arr.T, rec.pixels)
             np.testing.assert_array_equal(arr.T, synth_image(rec_mode(self.worker), Roi(11, 6, 7, 5),
                                                              rec.exposure_us, rec.gain, rec.frame_id))
-            # opakované čtení vrací totéž
+            # repeated reads return the same
             self.assertEqual(json.loads(self.get("imagearray").content)["Value"], d["Value"])
             self.assertAlmostEqual(self.value("lastexposureduration"), 0.2, delta=60e-6)
             st = datetime.strptime(self.value("lastexposurestarttime"), "%Y-%m-%dT%H:%M:%S.%f")
@@ -291,7 +291,7 @@ class AlpacaTest(unittest.TestCase):
         self.assertEqual(arr.shape, (4056, 3040))
         rec = self.worker.snapshot().last_frame
         np.testing.assert_array_equal(arr.T, rec.pixels)
-        # značka vlevo nahoře (64 px) a vpravo nahoře (32 px) – kontrola os
+        # top-left (64 px) and top-right (32 px) markers – axis check
         self.assertEqual(int(arr[0, 0]), 3000)
         self.assertEqual(int(arr[4055, 0]), 2000)
         self.assertEqual(int(arr[0, 3039]), 1000)

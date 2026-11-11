@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""F1: porovnání RAW z rpicam-still (DNG) s RAW z Picamera2 (npy). JSON na stdout.
+"""F1: comparison of RAW from rpicam-still (DNG) with RAW from Picamera2 (npy). JSON to stdout.
 
-Čte nekomprimovaný DNG bez externích knihoven (minimální TIFF parser):
-rozměry, CFAPattern, BlackLevel, WhiteLevel a pixelová data. Dva různé
-snímky lze porovnat jen statisticky (úroveň, šum, fáze Bayeru, horké pixely).
+Reads an uncompressed DNG without external libraries (minimal TIFF parser):
+dimensions, CFAPattern, BlackLevel, WhiteLevel and pixel data. Two different
+frames can only be compared statistically (level, noise, Bayer phase, hot pixels).
 
   f1_dng_compare.py ref.dng capture_unpacked.npy
 """
@@ -70,7 +70,7 @@ def main():
                 "phase_means": {f"{y}{x}": round(float(a32[y::2, x::2].mean()), 3) for y in (0, 1) for x in (0, 1)},
                 "hot_gt_1000": int((a32 > 1000).sum())}
 
-    # horké pixely: shodné souřadnice ověří orientaci (flip) bez ohledu na šum
+    # hot pixels: matching coordinates verify the orientation (flip) regardless of noise
     def hot(a, thr=600):
         ys, xs = np.nonzero(a > thr)
         return set(zip(ys.tolist(), xs.tolist()))

@@ -1,14 +1,14 @@
 #!/bin/bash
-# Sestaví instalační balíček z HEAD:  tools/make_package.sh [označení]
-#   → dist/rpihq-alpaca-<verze>-<označení>-<datum>-<commit>.tar.gz (+ .zip, SHA256SUMS)
-# Balíček je společný pro RPi 4 i Zero (W / 2 W), 32 i 64 bit – jen Python, profil se volí sám.
-# Obsahuje běhový kód, install.sh, návod a čistě pythonový falcon (wheels/) pro případ bez PyPI.
+# Build the installation package from HEAD:  tools/make_package.sh [tag]
+#   → dist/rpihq-alpaca-<version>-<tag>-<date>-<commit>.tar.gz (+ .zip, SHA256SUMS)
+# The package is shared by RPi 4 and Zero (W / 2 W), 32 and 64 bit – Python only, the profile is chosen automatically.
+# Contains the runtime code, install.sh, the guide and a pure-Python falcon (wheels/) for the case without PyPI.
 set -euo pipefail
-trap 'echo "CHYBA: $(basename "$0") řádek $LINENO: $BASH_COMMAND (kód $?)" >&2' ERR
+trap 'echo "ERROR: $(basename "$0") line $LINENO: $BASH_COMMAND (code $?)" >&2' ERR
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 cd "$ROOT"
 TAG=${1:-test}
-git diff --quiet HEAD -- || { echo "necommitnuté změny – balíček se staví z HEAD, nejdřív commit"; exit 1; }
+git diff --quiet HEAD -- || { echo "uncommitted changes – the package is built from HEAD, commit first"; exit 1; }
 VER=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' server/app.py)
 REV=$(git rev-parse --short HEAD)
 NAME="rpihq-alpaca-$VER-$TAG-$(git log -1 --format=%cd --date=format:%Y%m%d)-$REV"
@@ -24,6 +24,6 @@ $PIPBIN download -q -r requirements.txt --no-deps --only-binary=:all: --platform
 chmod 755 "$WORK/$NAME/install.sh" "$WORK/$NAME"/system/*.sh "$WORK/$NAME"/system/network/*.sh
 rm -f "dist/$NAME.tar.gz" "dist/$NAME.zip"
 tar -C "$WORK" --owner=0 --group=0 --numeric-owner -czf "dist/$NAME.tar.gz" "$NAME"
-(cd "$WORK" && zip -q -r "$ROOT/dist/$NAME.zip" "$NAME") 2>/dev/null || echo "(zip není – jen tar.gz)"
+(cd "$WORK" && zip -q -r "$ROOT/dist/$NAME.zip" "$NAME") 2>/dev/null || echo "(no zip – tar.gz only)"
 (cd dist && sha256sum "$NAME".* > "$NAME.SHA256SUMS")
 ls -l dist/"$NAME".*

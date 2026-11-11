@@ -1,22 +1,22 @@
-"""CameraWorker – jediný vlastník kamery, kamera běží v samostatném procesu.
+"""CameraWorker – the sole owner of the camera; the camera runs in a separate process.
 
-Rodičovský proces (server) drží ``CameraWorker``: stavový automat, frontu
-příkazů a poslední ``FrameRecord``. Kamerový proces drží backend a provádí
-expozice. Komunikace: ``multiprocessing.Pipe`` pro příkazy a události, pixely
-přes soubor v ``/dev/shm`` (tmpfs): kamerový proces do něj dekóduje RAW přímo,
-rodič ho namapuje jen pro čtení a hned smaže – paměť se uvolní, až zanikne
-poslední odkaz na snímek, a po pádu nezůstane nic viset.
+The parent process (server) holds the ``CameraWorker``: the state machine, the command
+queue and the last ``FrameRecord``. The camera process holds the backend and performs
+exposures. Communication: ``multiprocessing.Pipe`` for commands and events, pixels
+through a file in ``/dev/shm`` (tmpfs): the camera process decodes RAW directly into it,
+the parent maps it read-only and deletes it immediately – the memory is released when the
+last reference to the frame disappears, and nothing is left dangling after a crash.
 
-Stavy::
+States::
 
     DISCONNECTED → CONNECTING → IDLE → PREPARING → EXPOSING → READING → IDLE (+ImageReady)
-                                  ↑__________ abort / chyba (ERROR) ____________|
+                                  ↑__________ abort / error (ERROR) ____________|
 
-Abort = SIGKILL kamerového procesu a nové otevření (F1: 64 ms + ~2 s). Po
-abortu je stav ihned IDLE; ``start_exposure`` během znovuotevírání se přijme
-a odešle, jakmile je kamera připravena (stav PREPARING).
+Abort = SIGKILL of the camera process and a reopen (F1: 64 ms + ~2 s). After an
+abort the state is IDLE immediately; ``start_exposure`` during the reopen is accepted
+and sent as soon as the camera is ready (state PREPARING).
 
-HTTP vlákna volají jen veřejné metody; ``snapshot()`` vrací neměnný obraz stavu.
+HTTP threads call only public methods; ``snapshot()`` returns an immutable state image.
 """
 from __future__ import annotations
 
@@ -69,7 +69,7 @@ class Snapshot:
     state: State
     image_ready: bool
     last_frame: FrameRecord | None
-    current_frame_id: int | None        # snímek, který se právě pořizuje
+    current_frame_id: int | None        # frame currently being captured
     current_request: ExposureRequest | None
     exposure_started_wall_ns: int | None
     exposure_started_monotonic: float | None
@@ -81,7 +81,7 @@ class Snapshot:
 
     @property
     def temperature_c(self) -> float | None:
-        """Teplota senzoru z posledního snímku, jinak z otevření kamery."""
+        """Sensor temperature from the last frame, otherwise from opening the camera."""
         if self.last_frame is not None and self.last_frame.sensor_temperature_c is not None:
             return self.last_frame.sensor_temperature_c
         return self.info.temperature_c if self.info is not None else None
@@ -111,7 +111,7 @@ def _shm_path(directory: str, prefix: str, frame_id: int) -> str:
 
 
 def _cleanup_stale_shm(directory: str) -> int:
-    """Smaže soubory snímků po procesech, které už neběží."""
+    """Delete frame files left by processes that are no longer running."""
     n = 0
     for p in glob.glob(os.path.join(directory, "rpihq-*-*-*.raw")):
         try:
@@ -134,10 +134,10 @@ def _cleanup_stale_shm(directory: str) -> int:
     return n
 
 
-# ---------------------------------------------------------------- kamerový proces
+# ---------------------------------------------------------------- camera process
 
 def _set_pdeathsig() -> None:
-    """Při smrti rodiče kamerový proces skončí (nesmí držet kameru)."""
+    """The camera process exits when the parent dies (it must not hold the camera)."""
     try:
         import ctypes
         libc = ctypes.CDLL("libc.so.6", use_errno=True)
@@ -149,12 +149,12 @@ def _set_pdeathsig() -> None:
 def _child_main(conn, spec: BackendSpec, directory: str, prefix: str, parent_pid: int) -> None:
     _set_pdeathsig()
     if parent_pid is not None and os.getppid() != parent_pid:
-        os._exit(1)  # rodič zemřel dřív, než se nastavil PDEATHSIG
+        os._exit(1)  # the parent died before PDEATHSIG was set
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     try:
         backend = spec.create()
         info = backend.open()
-    except Exception as e:  # noqa: BLE001 – vše se hlásí rodiči
+    except Exception as e:  # noqa: BLE001 – everything is reported to the parent
         conn.send(("error", None, type(e).__name__, str(e)))
         return
     conn.send(("ready", info))
@@ -167,7 +167,7 @@ def _child_main(conn, spec: BackendSpec, directory: str, prefix: str, parent_pid
             if cmd[0] == "close":
                 break
             if cmd[0] != "expose":
-                conn.send(("error", None, "ValueError", f"neznámý příkaz {cmd[0]!r}"))
+                conn.send(("error", None, "ValueError", f"unknown command {cmd[0]!r}"))
                 continue
             req: ExposureRequest = cmd[1]
             path = _shm_path(directory, prefix, req.frame_id)
@@ -185,7 +185,7 @@ def _child_main(conn, spec: BackendSpec, directory: str, prefix: str, parent_pid
                 meta = backend.expose(req, alloc, phase)
                 mm = holder.pop("mm", None)
                 if mm is None:
-                    raise RuntimeError("backend nezapsal pixely")
+                    raise RuntimeError("backend did not write pixels")
                 shape = tuple(mm.shape)
                 mm.flush()
                 del mm
@@ -207,7 +207,7 @@ def _child_main(conn, spec: BackendSpec, directory: str, prefix: str, parent_pid
                 pass
 
 
-# ---------------------------------------------------------------- rodič
+# ---------------------------------------------------------------- parent
 
 class CameraWorker:
     def __init__(self, spec: BackendSpec, *, user_limits: dict[str, LimitSet] | None = None,
@@ -216,23 +216,23 @@ class CameraWorker:
                  release_previous_on_start: bool = False, exposure_grace_s: float = 60.0,
                  keep_open: bool = False):
         self.spec = spec
-        # pomalé desky (Zero W, otevření kamery ~6 s): kamerový proces zůstává po odpojení klienta
-        # otevřený v záloze (senzor nestreamuje), takže další připojení je okamžité – klienti
-        # s krátkým limitem připojení (SharpCap) jinak hlásí timeout. Úplné zavření: shutdown().
+        # slow boards (Zero W, camera open ~6 s): after the client disconnects, the camera process stays
+        # open in standby (the sensor does not stream), so the next connect is instant – clients
+        # with a short connect timeout (SharpCap) would otherwise report a timeout. Full close: shutdown().
         self.keep_open = keep_open
-        # watchdog expozice: když snímek nedorazí do expozice + grace, kamerový proces se zabije
-        # a otevře znovu (zaseknutá libcamera) – expozice skončí chybou, ne věčným čekáním
+        # exposure watchdog: if the frame does not arrive within exposure + grace, the camera process is killed
+        # and reopened (hung libcamera) – the exposure ends with an error, not an endless wait
         self.exposure_grace_s = exposure_grace_s
-        # úsporné profily (Zero): předchozí snímek se uvolní hned při StartExposure – ASCOM ho po
-        # StartExposure stejně nevydá (ImageReady=False), šetří to jeden plný snímek v RAM
+        # low-memory profiles (Zero): the previous frame is released right at StartExposure – ASCOM does not
+        # serve it after StartExposure anyway (ImageReady=False); this saves one full frame of RAM
         self.release_previous_on_start = release_previous_on_start
         self.user_limits = dict(user_limits or {})
         self.allow_unverified = allow_unverified
         self.ctx = mp.get_context(mp_context)
         if mp_context == "forkserver":
-            # Pomalé desky (Zero W): import numpy + picamera2 trvá ~5 s z ~9 s připojení. Forkserver
-            # si moduly načte jednou předem a kamerový proces vznikne forkem (připojení ~3 s).
-            # Chybějící modul (simulátor bez picamera2) forkserver tiše přeskočí.
+            # Slow boards (Zero W): importing numpy + picamera2 takes ~5 s of a ~9 s connect. The forkserver
+            # loads the modules once in advance and the camera process is created by fork (connect ~3 s).
+            # A missing module (simulator without picamera2) is silently skipped by the forkserver.
             preload = ["numpy", spec.target.split(":")[0]]
             if spec.target == PICAMERA2:
                 preload += ["picamera2", "libcamera"]
@@ -245,8 +245,8 @@ class CameraWorker:
         self.prefix = f"rpihq-{os.getpid()}-{secrets.token_hex(3)}"
 
         self._cv = threading.Condition()
-        self._state = State.DISCONNECTED     # stav kamerového procesu (i v záloze)
-        self._attached = False               # klient je připojen (connect … disconnect)
+        self._state = State.DISCONNECTED     # camera process state (also in standby)
+        self._attached = False               # a client is attached (connect … disconnect)
         self._image_ready = False
         self._last: FrameRecord | None = None
         self._error: str | None = None
@@ -264,7 +264,7 @@ class CameraWorker:
         self._conn = None
         self._child_ready = False
         self._spawn_at: float | None = None
-        self._killed = set()          # procesy ukončené záměrně (abort)
+        self._killed = set()          # processes terminated intentionally (abort)
         self._closing = False
         self._need_spawn = False
         self._thread: threading.Thread | None = None
@@ -272,7 +272,7 @@ class CameraWorker:
         self._life = threading.Lock()
         self._wake_r, self._wake_w = mp.Pipe(duplex=False)
 
-    # -------------------------------------------------- veřejné API
+    # -------------------------------------------------- public API
 
     def connect(self, wait: bool = True, timeout: float | None = None) -> None:
         self._open(attach=True)
@@ -281,20 +281,20 @@ class CameraWorker:
                 self._wait_connected(timeout)
 
     def prewarm(self) -> None:
-        """Otevře kameru do zálohy bez připojení klienta (jen s ``keep_open``)."""
+        """Open the camera into standby without attaching a client (only with ``keep_open``)."""
         if self.keep_open:
             self._open(attach=False)
 
     def _open(self, attach: bool) -> None:
-        with self._life:   # connect/disconnect se nesmí překrývat
+        with self._life:   # connect/disconnect must not overlap
             old = self._thread
             if old is not None and old.is_alive() and self._closing:
-                old.join(15)   # dobíhající odpojení – jinak by běžely dva supervisory
+                old.join(15)   # disconnect still finishing – otherwise two supervisors would run
             with self._cv:
                 if self._state == State.DISCONNECTED:
                     _cleanup_stale_shm(self.dir)
                     self._state = State.CONNECTING
-                    self._last = None          # nová relace: LastExposure* do 1. expozice chybou
+                    self._last = None          # new session: LastExposure* raises an error until the 1st exposure
                     self._image_ready = False
                     self._error = None
                     self._closing = False
@@ -305,7 +305,7 @@ class CameraWorker:
                                                     name="camera-supervisor", daemon=True)
                     self._thread.start()
                 elif attach and not self._attached:
-                    # převzetí procesu ze zálohy: nová relace bez čekání na otevření kamery
+                    # taking over the process from standby: new session without waiting for the camera to open
                     self._last = None
                     self._image_ready = False
                     self._crashes = 0
@@ -320,14 +320,14 @@ class CameraWorker:
         while self._state == State.CONNECTING:
             left = None if deadline is None else deadline - time.monotonic()
             if left is not None and left <= 0:
-                raise TimeoutError("připojení kamery nedoběhlo včas")
+                raise TimeoutError("camera connect did not finish in time")
             self._cv.wait(left)
         if self._state == State.DISCONNECTED:
             self._attached = False
-            raise NotConnectedError(self._error or "kameru se nepodařilo otevřít")
+            raise NotConnectedError(self._error or "failed to open the camera")
 
     def disconnect(self, timeout: float = 10.0) -> None:
-        """Odpojí klienta; s ``keep_open`` zůstane kamerový proces otevřený v záloze."""
+        """Detach the client; with ``keep_open`` the camera process stays open in standby."""
         with self._life:
             if self.keep_open:
                 self._detach()
@@ -335,7 +335,7 @@ class CameraWorker:
                 self._disconnect(timeout)
 
     def shutdown(self, timeout: float = 10.0) -> None:
-        """Odpojí klienta a vždy ukončí kamerový proces (konec serveru)."""
+        """Detach the client and always terminate the camera process (server shutdown)."""
         with self._life:
             self._disconnect(timeout)
 
@@ -343,11 +343,11 @@ class CameraWorker:
         with self._cv:
             if not self._attached:
                 return
-            self.abort_exposure()        # běžící expozice: zabití procesu, supervisor otevře nový
+            self.abort_exposure()        # running exposure: kill the process, the supervisor opens a new one
             self._attached = False
             self._current = None
             self._image_ready = False
-            self._last = None            # uvolní snímek v RAM
+            self._last = None            # releases the frame in RAM
             if self._state == State.ERROR:
                 self._state = State.IDLE
             self._cv.notify_all()
@@ -382,7 +382,7 @@ class CameraWorker:
                 thread.join(5)
         with self._cv:
             self._thread = None
-            self._gen += 1     # případný opožděný supervisor skončí
+            self._gen += 1     # a possibly late supervisor exits
             self._state = State.DISCONNECTED
             self._cv.notify_all()
 
@@ -393,12 +393,12 @@ class CameraWorker:
 
     def start_exposure(self, exposure_us: int, gain: float, *, mode_id: str | None = None,
                        roi: Roi | None = None, light: bool = True) -> int:
-        """Neblokující start expozice; vrací frame_id. Neplatné hodnoty odmítne (LimitError/ValueError)."""
+        """Non-blocking exposure start; returns frame_id. Rejects invalid values (LimitError/ValueError)."""
         with self._cv:
             if not self._connected():
-                raise NotConnectedError("kamera není připojena")
+                raise NotConnectedError("camera is not connected")
             if self._state in BUSY:
-                raise InvalidOperationError("expozice už probíhá")
+                raise InvalidOperationError("an exposure is already in progress")
             info = self._info
             mode = info.sensor.mode(mode_id or info.sensor.default_mode_id)
             exposure_us = int(exposure_us)
@@ -423,7 +423,7 @@ class CameraWorker:
             return req.frame_id
 
     def abort_exposure(self) -> bool:
-        """Přeruší probíhající expozici. Vrací True, pokud něco přerušil."""
+        """Abort the exposure in progress. Returns True if something was aborted."""
         with self._cv:
             if self._state not in BUSY:
                 return False
@@ -431,7 +431,7 @@ class CameraWorker:
             self._current = None
             self._image_ready = False
             self._state = State.IDLE
-            log.info("abort snímku %s (odesláno=%s, proces %s)", req.frame_id if req else None, sent,
+            log.info("abort of frame %s (sent=%s, process %s)", req.frame_id if req else None, sent,
                      proc.pid if proc else None)
             if sent and proc is not None:
                 self._killed.add(proc.pid)
@@ -444,7 +444,7 @@ class CameraWorker:
 
     def snapshot(self) -> Snapshot:
         with self._cv:
-            if not self._attached:       # odpojeno (kamerový proces může běžet v záloze)
+            if not self._attached:       # detached (the camera process may be running in standby)
                 return Snapshot(
                     state=State.DISCONNECTED, image_ready=False, last_frame=None, current_frame_id=None,
                     current_request=None, exposure_started_wall_ns=None, exposure_started_monotonic=None,
@@ -459,7 +459,7 @@ class CameraWorker:
                 restarts=self._restarts)
 
     def wait_frame(self, frame_id: int, timeout: float | None = None) -> FrameRecord:
-        """Počká na snímek ``frame_id`` (pro nástroje a testy; server jen čte snapshot)."""
+        """Wait for frame ``frame_id`` (for tools and tests; the server only reads the snapshot)."""
         deadline = None if timeout is None else time.monotonic() + timeout
         with self._cv:
             while True:
@@ -471,10 +471,10 @@ class CameraWorker:
                         raise RuntimeError(self._error)
                     if self._last is not None and self._last.frame_id == frame_id:
                         return self._last
-                    raise RuntimeError(f"snímek {frame_id} nebude dokončen (stav {self._state.value})")
+                    raise RuntimeError(f"frame {frame_id} will not be completed (state {self._state.value})")
                 left = None if deadline is None else deadline - time.monotonic()
                 if left is not None and left <= 0:
-                    raise TimeoutError(f"snímek {frame_id} nedorazil včas")
+                    raise TimeoutError(f"frame {frame_id} did not arrive in time")
                 self._cv.wait(left)
 
     def wait_state(self, predicate, timeout: float | None = None) -> Snapshot:
@@ -486,7 +486,7 @@ class CameraWorker:
                     return snap
                 left = None if deadline is None else deadline - time.monotonic()
                 if left is not None and left <= 0:
-                    raise TimeoutError(f"stav {snap.state.value} nesplňuje podmínku")
+                    raise TimeoutError(f"state {snap.state.value} does not satisfy the condition")
                 self._cv.wait(left)
 
     def child_pid(self) -> int | None:
@@ -500,7 +500,7 @@ class CameraWorker:
     def __exit__(self, *exc):
         self.shutdown()
 
-    # -------------------------------------------------- interní
+    # -------------------------------------------------- internal
 
     def _connected(self) -> bool:
         return self._attached and self._state not in (State.DISCONNECTED, State.CONNECTING)
@@ -508,7 +508,7 @@ class CameraWorker:
     def _require_info(self) -> CameraInfo:
         with self._cv:
             if self._info is None:
-                raise NotConnectedError("kamera nebyla připojena")
+                raise NotConnectedError("camera has not been connected")
             return self._info
 
     def _wake(self) -> None:
@@ -524,21 +524,21 @@ class CameraWorker:
             pass
 
     def _send_pending(self) -> None:
-        """(pod zámkem) odešle aktuální požadavek, je-li kamerový proces připraven."""
+        """(under lock) send the current request if the camera process is ready."""
         if self._current is None or self._sent or not self._child_ready:
             return
         try:
             self._conn.send(("expose", self._current))
             self._sent = True
         except (BrokenPipeError, OSError) as e:
-            log.warning("odeslání expozice selhalo: %s", e)
+            log.warning("sending the exposure failed: %s", e)
 
     def _spawn_locked(self) -> None:
-        """(pod zámkem) spustí kamerový proces a hned ho zaregistruje.
+        """(under lock) start the camera process and register it immediately.
 
-        Spuštění i registrace probíhají v jednom kroku se zámkem, aby souběžný
-        ``disconnect``/``abort`` nikdy neviděl proces, který už běží, ale ještě
-        není v ``self._proc`` (fork+exec trvá jednotky ms).
+        Start and registration happen in one step under the lock, so that a concurrent
+        ``disconnect``/``abort`` never sees a process that is already running but not yet
+        in ``self._proc`` (fork+exec takes a few ms).
         """
         parent, child = self.ctx.Pipe(duplex=True)
         proc = self.ctx.Process(target=_child_main, name="camera-process",
@@ -550,7 +550,7 @@ class CameraWorker:
         self._proc, self._conn = proc, parent
         self._child_ready = False
         self._spawn_at = time.monotonic()
-        log.info("kamerový proces %s spuštěn", proc.pid)
+        log.info("camera process %s started", proc.pid)
 
     def _run(self, gen: int) -> None:
         try:
@@ -563,7 +563,7 @@ class CameraWorker:
                         try:
                             self._spawn_locked()
                         except Exception as e:  # noqa: BLE001
-                            self._error = f"spuštění kamerového procesu selhalo: {e}"
+                            self._error = f"starting the camera process failed: {e}"
                             self._state = State.DISCONNECTED
                             self._cv.notify_all()
                             return
@@ -573,7 +573,7 @@ class CameraWorker:
                         self._state = State.DISCONNECTED
                         self._cv.notify_all()
                         return
-                    # limit otevření jen pro proces, který se ještě nepřipravil (ne při zavírání)
+                    # open timeout only for a process that is not ready yet (not while closing)
                     spawn_at = self._spawn_at if not self._child_ready and not self._closing else None
                 objs = [self._wake_r] + ([conn, proc.sentinel] if proc is not None else [])
                 ready = mpc.wait(objs, timeout=1.0)
@@ -589,17 +589,17 @@ class CameraWorker:
                     proc.join(1)
                     self._on_exit(proc)
                 elif spawn_at is not None and time.monotonic() - spawn_at > self.ready_timeout:
-                    log.error("kamerový proces se neotevřel do %s s", self.ready_timeout)
+                    log.error("camera process did not open within %s s", self.ready_timeout)
                     with self._cv:
-                        self._error = "otevření kamery vypršelo"
-                        self._spawn_at = float("inf")   # zalogovat a zabít jen jednou
+                        self._error = "camera open timed out"
+                        self._spawn_at = float("inf")   # log and kill only once
                     proc.kill()
                 else:
                     self._check_exposure_timeout(proc)
-        except Exception:  # pragma: no cover – supervisor nesmí tiše zemřít
-            log.exception("supervisor kamery selhal")
+        except Exception:  # pragma: no cover – the supervisor must not die silently
+            log.exception("camera supervisor failed")
             with self._cv:
-                self._error = "interní chyba supervisoru kamery"
+                self._error = "internal camera supervisor error"
                 self._state = State.DISCONNECTED
                 self._cv.notify_all()
 
@@ -611,10 +611,10 @@ class CameraWorker:
             limit = req.exposure_us / 1e6 + self.exposure_grace_s
             if time.monotonic() - t0 <= limit:
                 return
-            log.error("snímek %s nedorazil do %.0f s (expozice %.1f s) – restart kamerového procesu",
+            log.error("frame %s did not arrive within %.0f s (exposure %.1f s) – restarting the camera process",
                       req.frame_id, limit, req.exposure_us / 1e6)
-            self._fail(f"snímek nedorazil do {limit:.0f} s – kamera restartována")
-            self._killed.add(proc.pid)      # záměrné ukončení: nepočítá se jako pád
+            self._fail(f"frame did not arrive within {limit:.0f} s – camera restarted")
+            self._killed.add(proc.pid)      # intentional termination: not counted as a crash
             self._child_ready = False
             self._unlink(req.frame_id)
         proc.kill()
@@ -635,8 +635,8 @@ class CameraWorker:
                     _unlink_path(msg[3])
                 return
             if kind == "ready":
-                log.info("kamerový proces %s připraven", proc.pid)
-                self._spawn_at = None      # limit otevření už neplatí
+                log.info("camera process %s ready", proc.pid)
+                self._spawn_at = None      # the open timeout no longer applies
                 self._info = msg[1]
                 self._child_ready = True
                 self._crashes = 0
@@ -661,7 +661,7 @@ class CameraWorker:
                     try:
                         rec = self._map_frame(req, meta, path, shape)
                     except Exception as e:  # noqa: BLE001
-                        self._fail(f"převzetí snímku selhalo: {e}")
+                        self._fail(f"taking over the frame failed: {e}")
                     else:
                         self._last = rec
                         self._image_ready = True
@@ -673,11 +673,11 @@ class CameraWorker:
                 if fid is None:
                     self._error = f"{etype}: {text}"
                     if self._state == State.CONNECTING:
-                        self._closing = True   # otevření selhalo – bez dalších pokusů
+                        self._closing = True   # open failed – no further attempts
                 elif self._current is not None and self._current.frame_id == fid:
                     self._fail(f"{etype}: {text}")
             elif kind == "closed":
-                log.info("kamerový proces %s zavřel kameru", proc.pid)
+                log.info("camera process %s closed the camera", proc.pid)
                 self._child_ready = False
             self._cv.notify_all()
 
@@ -695,7 +695,7 @@ class CameraWorker:
         self._current = None
         self._image_ready = False
         self._state = State.ERROR
-        log.error("expozice selhala: %s", text)
+        log.error("exposure failed: %s", text)
 
     def _on_exit(self, proc) -> None:
         with self._cv:
@@ -703,7 +703,7 @@ class CameraWorker:
                 return
             intentional = proc.pid in self._killed
             self._killed.discard(proc.pid)
-            log.info("kamerový proces %s skončil (kód %s, záměrně=%s)", proc.pid, proc.exitcode, intentional)
+            log.info("camera process %s exited (code %s, intentional=%s)", proc.pid, proc.exitcode, intentional)
             if self._current is not None:
                 self._unlink(self._current.frame_id)
             try:
@@ -716,23 +716,23 @@ class CameraWorker:
                 self._state = State.DISCONNECTED
                 self._current = None
             elif self._state == State.CONNECTING:
-                self._error = self._error or f"kamerový proces skončil při otevírání (kód {proc.exitcode})"
+                self._error = self._error or f"camera process exited while opening (code {proc.exitcode})"
                 self._state = State.DISCONNECTED
                 self._closing = True
             else:
                 if not intentional:
                     self._crashes += 1
-                    log.error("kamerový proces skončil neočekávaně (kód %s)", proc.exitcode)
+                    log.error("camera process exited unexpectedly (code %s)", proc.exitcode)
                     if self._current is not None:
-                        self._fail(f"kamerový proces skončil během expozice (kód {proc.exitcode})")
+                        self._fail(f"camera process exited during the exposure (code {proc.exitcode})")
                     if self._crashes > self.max_crash_restarts:
-                        self._error = f"kamerový proces opakovaně padá ({self._crashes}×)"
+                        self._error = f"camera process keeps crashing ({self._crashes}×)"
                         self._state = State.DISCONNECTED
                         self._closing = True
                         self._cv.notify_all()
                         return
                 elif self._current is not None:
-                    # nový požadavek přijatý po abortu se odešle novému procesu
+                    # a new request accepted after an abort is sent to the new process
                     self._sent = False
                 self._restarts += 1
                 self._need_spawn = True

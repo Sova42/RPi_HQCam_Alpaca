@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""F1: řada expozic s řízeným startem. Průběžně zapisuje JSON Lines.
+"""F1: a series of exposures with a controlled start. Writes JSON Lines continuously.
 
-Pro každou expozici: configure (ovládání předané už v konfiguraci) -> start ->
-capture_request, dokud metadata neodpovídají požadavku (max --max-frames) ->
-stop. U každého přijatého snímku zaznamená metadata, čas příchodu a statistiku
-obrazu (podvzorkovanou), takže je vidět i "starý" snímek a růst temného proudu.
+For each exposure: configure (controls passed already in the configuration) -> start ->
+capture_request until the metadata match the request (max --max-frames) ->
+stop. For each received frame it records metadata, arrival time and image statistics
+(subsampled), so a "stale" frame and dark current growth are visible too.
 
   f1_exposure.py --exp-us 100,1000000,10000000 [--gain 1.0] [--out out/f1_exp.jsonl]
 """

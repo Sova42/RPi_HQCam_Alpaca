@@ -1,4 +1,4 @@
-"""Unit testy modulů bez procesů: režimy, limity, RAW, simulátor, FrameRecord."""
+"""Unit tests of modules without processes: modes, limits, RAW, simulator, FrameRecord."""
 import unittest
 
 import numpy as np
@@ -30,7 +30,7 @@ class ModesTest(unittest.TestCase):
         self.assertEqual(SENSOR.mode("4056x3040_8bit").black_level, 16)
 
     def test_bayer_roi_and_ascom(self):
-        self.assertEqual(ascom_bayer_offsets("BGGR"), (1, 1))  # rozhodnutí F1
+        self.assertEqual(ascom_bayer_offsets("BGGR"), (1, 1))  # decision F1
         self.assertEqual(ascom_bayer_offsets("RGGB"), (0, 0))
         self.assertEqual(ascom_bayer_offsets("GRBG"), (1, 0))
         self.assertEqual(ascom_bayer_offsets("GBRG"), (0, 1))
@@ -44,18 +44,18 @@ class ModesTest(unittest.TestCase):
 class GainModelTest(unittest.TestCase):
     def test_imx477_quantization(self):
         q = SENSOR.gain_model.quantize
-        # body naměřené v F3 (tools/f3_gain_sweep.py)
+        # points measured in F3 (tools/f3_gain_sweep.py)
         for req, actual in ((1.0, 1.0), (2.0, 2.0), (8.0, 8.0), (16.0, 16.0), (5.75, 5.7207), (10.0, 9.9417),
                             (20.0, 19.6923), (22.26, 21.7872), (22.2608699798584, 22.2609)):
             self.assertAlmostEqual(q(req), actual, places=4, msg=req)
-        self.assertLessEqual(q(30.0), 22.261)   # max kód 978
+        self.assertLessEqual(q(30.0), 22.261)   # max code 978
 
     def test_request_value_survives_float32(self):
-        """Hodnota posílaná senzoru dá stejný kód jako nabízený krok i po průchodu float32 (libcamera)."""
+        """The value sent to the sensor gives the same code as the offered step, even after passing through float32 (libcamera)."""
         import numpy as np
         gm = SENSOR.gain_model
 
-        def driver_code(g):      # řízení je float32, ovladač počítá int(1024 − 1024/g)
+        def driver_code(g):      # the control is float32, the driver computes int(1024 − 1024/g)
             return int(gm.base - gm.base / float(np.float32(g)))
 
         edge_fails = []
@@ -65,14 +65,14 @@ class GainModelTest(unittest.TestCase):
             self.assertAlmostEqual(gm.quantize(gm.request_value(g)), g, places=9)
             if driver_code(g) != want:
                 edge_fails.append(round(g, 2))
-        # přesná hrana kroku opravdu selhává (nález F9: 1.75x → StaleFrameError)
+        # the exact step edge really fails (finding F9: 1.75x → StaleFrameError)
         self.assertEqual(edge_fails, [1.75, 3.49, 6.97, 11.91])
 
     def test_fresh_uses_quantized_gain(self):
         req = ExposureRequest(1, FULL.id, 2_000_000, 22.26, Roi(0, 0, 8, 8))
-        self.assertFalse(is_fresh(req, 2_000_000, 21.7872))                 # bez modelu (ConformU nález)
+        self.assertFalse(is_fresh(req, 2_000_000, 21.7872))                 # without the model (ConformU finding)
         self.assertTrue(is_fresh(req, 2_000_000, 21.7872, SENSOR.gain_model.quantize(22.26)))
-        self.assertFalse(is_fresh(req, 2_000_000, 16.0, SENSOR.gain_model.quantize(22.26)))  # oříznutí na 16
+        self.assertFalse(is_fresh(req, 2_000_000, 16.0, SENSOR.gain_model.quantize(22.26)))  # clipped to 16
 
 
 class LimitsTest(unittest.TestCase):
@@ -81,10 +81,10 @@ class LimitsTest(unittest.TestCase):
         L.check(110, 1.0)
         L.check(600_000_000, 22.26)
         with self.assertRaises(LimitError) as c:
-            L.check(100, 1.0)  # pod minimem režimu – libcamera by tiše zvýšila
+            L.check(100, 1.0)  # below the mode minimum – libcamera would silently increase it
         self.assertEqual(c.exception.layer, "backend")
         with self.assertRaises(LimitError) as c:
-            L.check(650_000_000, 1.0)  # v backendu, ale neověřeno
+            L.check(650_000_000, 1.0)  # within backend, but unverified
         self.assertEqual(c.exception.layer, "verified")
         with self.assertRaises(LimitError):
             L.check(1000, 0.5)
@@ -118,7 +118,7 @@ class RawTest(unittest.TestCase):
     def _unpacked(self, img, stride):
         buf = np.zeros((img.shape[0], stride), np.uint8)
         buf[:, : img.shape[1] * 2] = img.astype("<u2").view(np.uint8).reshape(img.shape[0], -1)
-        buf[:, img.shape[1] * 2:] = 0xAB  # padding nesmí do obrazu
+        buf[:, img.shape[1] * 2:] = 0xAB  # padding must not enter the image
         return buf.reshape(-1)
 
     def test_unpacked_roi(self):
@@ -134,7 +134,7 @@ class RawTest(unittest.TestCase):
             np.testing.assert_array_equal(unpack_csi2p(buf, self.w, self.h, bits, stride), img)
             for roi in (Roi.full(self.w, self.h), Roi(1, 2, 5, 3), Roi(3, 0, 10, 6), Roi(15, 5, 1, 1)):
                 out = np.empty(roi.shape, np.uint16)
-                for chunk in (1, 40, 1 << 20):   # i blok jednoho řádku
+                for chunk in (1, 40, 1 << 20):   # also a single-row block
                     out = np.empty(roi.shape, np.uint16)
                     decode_into(out, buf, width=self.w, height=self.h, stride=stride, bits=bits, packed=True,
                                 roi=roi, chunk_bytes=chunk)
@@ -164,7 +164,7 @@ class SimImageTest(unittest.TestCase):
         part = synth_image(SMALL, roi, 1_000_000, 2.0, 5)
         np.testing.assert_array_equal(part, full[37:248, 101:401])
         other = synth_image(SMALL, Roi.full(SMALL.width, SMALL.height), 1_000_000, 2.0, 6)
-        self.assertFalse(np.array_equal(full, other))  # jiný snímek = jiný šum
+        self.assertFalse(np.array_equal(full, other))  # different frame = different noise
 
     def test_asymmetric_markers(self):
         img = synth_image(SMALL, Roi.full(SMALL.width, SMALL.height), 1000, 1.0, 1)
@@ -175,7 +175,7 @@ class SimImageTest(unittest.TestCase):
         self.assertTrue((img[H - 16:, :16] == 1000).all())
         self.assertLess(img[H - 16:, W - 16:].max(), 1000)
         self.assertEqual(len(set(sizes.values())), 3)
-        # převrácený / transponovaný obraz značky nesedí
+        # a flipped / transposed image does not match the markers
         self.assertFalse((img[::-1, :][:64, :64] == 3000).all())
         self.assertFalse((img[:, ::-1][:64, :64] == 3000).all())
 
@@ -183,8 +183,8 @@ class SimImageTest(unittest.TestCase):
         roi = Roi(400, 300, 200, 200)
         a = synth_image(SMALL, roi, 10_000_000, 1.0, 2).astype(float) - 256
         means = {f"{y}{x}": a[y::2, x::2].mean() for y in (0, 1) for x in (0, 1)}
-        self.assertEqual(max(means, key=means.get), "11")   # R v (1,1) → BGGR
-        self.assertEqual(min(means, key=means.get), "00")   # B v (0,0)
+        self.assertEqual(max(means, key=means.get), "11")   # R at (1,1) → BGGR
+        self.assertEqual(min(means, key=means.get), "00")   # B at (0,0)
         b = synth_image(SMALL, roi, 1_000_000, 1.0, 2).astype(float) - 256
         self.assertAlmostEqual(a[1::2, 1::2].mean() / b[1::2, 1::2].mean(), 10.0, delta=0.3)
         g = synth_image(SMALL, roi, 1_000_000, 4.0, 2).astype(float) - 256
@@ -234,7 +234,7 @@ class FrameRecordTest(unittest.TestCase):
             rec.pixels[0, 0] = 1
         with self.assertRaises(Exception):
             rec.frame_id = 4  # frozen
-        self.assertEqual(rec.bayer_pattern, "GBRG")   # ROI x=1 na BGGR
+        self.assertEqual(rec.bayer_pattern, "GBRG")   # ROI x=1 on BGGR
         self.assertEqual(rec.bayer_offsets, (1, 1))
         self.assertAlmostEqual((rec.end_utc - rec.start_utc).total_seconds(), 0.999374, places=6)
         self.assertEqual(rec.summary()["exposure_us"], 999_374)

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""F3: převodní křivka AnalogueGain – požadovaný → skutečný (metadata). JSON na stdout.
+"""F3: AnalogueGain transfer curve – requested → actual (metadata). JSON to stdout.
 
-ConformU odhalil, že požadavek 22,26 vrátí 16,0. Skript projde gain v krocích
-(výchozí 0,01 v rozsahu 1–22,27) s krátkou expozicí a řízeným startem.
+ConformU revealed that a request of 22.26 returns 16.0. The script steps through gain
+(default 0.01 in the range 1–22.27) with a short exposure and a controlled start.
 
   f3_gain_sweep.py [--start 1.0] [--stop 22.27] [--step 0.01] [--exp-us 1000]
 """

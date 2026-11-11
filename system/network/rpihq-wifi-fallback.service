@@ -1,5 +1,5 @@
 [Unit]
-Description=rpihq-alpaca: nouzový WiFi hotspot, když známá síť není dostupná
+Description=rpihq-alpaca: fallback WiFi hotspot when no known network is available
 After=NetworkManager.service
 Wants=NetworkManager.service
 

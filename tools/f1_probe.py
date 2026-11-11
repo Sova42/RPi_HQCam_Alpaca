@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""F1: průzkum kamery bez snímání. Vypíše JSON na stdout.
+"""F1: camera survey without capturing. Prints JSON to stdout.
 
 - camera_properties, sensor_modes, camera_controls (min/max/default)
-- pro každý režim senzoru a variantu RAW formátu (packed / unpacked) výsledek
-  configure(): skutečný formát, velikost, stride, framesize raw streamu
+- for each sensor mode and RAW format variant (packed / unpacked) the result of
+  configure(): actual format, size, stride, framesize of the raw stream
 """
 import json
 import os

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""F4: referenční klient – stejný snímek přes JSON a ImageBytes, shoda bit po bitu a časy. JSON na stdout.
+"""F4: reference client – the same frame over JSON and ImageBytes, bit-for-bit match and timings. JSON to stdout.
 
-Běží na PC (jen stdlib + NumPy), server může být kdekoli v síti.
-Pro každý snímek: StartExposure → čekání na ImageReady → ImageArray přes ImageBytes
-i přes JSON → porovnání. Nesouměrný výřez (lichý start, šířka ≠ výška) odhalí
-záměnu os; plný snímek měří propustnost.
+Runs on a PC (stdlib + NumPy only), the server can be anywhere on the network.
+For each frame: StartExposure → wait for ImageReady → ImageArray over ImageBytes
+and over JSON → comparison. An asymmetric crop (odd start, width ≠ height) reveals
+an axis swap; a full frame measures throughput.
 
   f4_transfer.py --host Pi4-HQCam.local [--port 11111] [--exp 0.001] [--repeat 3]
                  [--roi full,3:5:641:479] [--readout-mode 0]

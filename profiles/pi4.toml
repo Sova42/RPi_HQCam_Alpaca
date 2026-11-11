@@ -1,10 +1,10 @@
-# Raspberry Pi 4 (2 GB a více) – referenční profil
+# Raspberry Pi 4 (2 GB and more) – reference profile
 [profile]
-description = "RPi 4: unpacked RAW, 2 buffery, náhled 640×480"
+description = "RPi 4: unpacked RAW, 2 buffers, preview 640×480"
 match = ["Raspberry Pi 4", "Raspberry Pi 400", "Compute Module 4", "Raspberry Pi 5"]
 
 [camera.options]
-packed = false          # SBGGR12 unpacked: 24,7 MB / buffer, bez rozbalování
+packed = false          # SBGGR12 unpacked: 24.7 MB / buffer, no unpacking
 buffer_count = 2
 preview_size = [640, 480]
 

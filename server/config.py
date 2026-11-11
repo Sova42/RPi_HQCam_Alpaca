@@ -1,9 +1,9 @@
-"""Konfigurace serveru (TOML) a trvalé UUID zařízení.
+"""Server configuration (TOML) and the persistent device UUID.
 
-Pořadí hledání: ``--config``, ``$RPIHQ_CONFIG``, ``/etc/rpihq-alpaca/config.toml``,
-``~/.config/rpihq-alpaca/config.toml``. Chybějící soubor = výchozí hodnoty.
-UUID se vygeneruje při prvním spuštění a uloží do ``uuid`` vedle konfigurace
-(nebo do ``~/.config/rpihq-alpaca/``, není-li adresář zapisovatelný).
+Search order: ``--config``, ``$RPIHQ_CONFIG``, ``/etc/rpihq-alpaca/config.toml``,
+``~/.config/rpihq-alpaca/config.toml``. Missing file = default values.
+The UUID is generated on first start and stored in ``uuid`` next to the configuration
+(or in ``~/.config/rpihq-alpaca/`` if the directory is not writable).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from camera.limits import LimitSet, Range
 
 CANDIDATES = (Path("/etc/rpihq-alpaca/config.toml"), Path.home() / ".config/rpihq-alpaca/config.toml")
 USER_DIR = Path.home() / ".config/rpihq-alpaca"
-# služba systemd: StateDirectory → RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca (uuid, web.toml)
+# systemd service: StateDirectory → RPIHQ_STATE_DIR=/var/lib/rpihq-alpaca (uuid, web.toml)
 STATE_ENV = "RPIHQ_STATE_DIR"
 PROFILES_DIR = Path(__file__).resolve().parent.parent / "profiles"
 
@@ -40,7 +40,7 @@ class Config:
     profile: str = ""
     profile_description: str = ""
     board_model: str = ""
-    max_exposure_s: float = 0.0          # uživatelský limit z webu (0 = ověřený limit režimu)
+    max_exposure_s: float = 0.0          # user limit from the web (0 = verified mode limit)
     password_hash: str = ""              # [setup] password ve web.toml
     overlay_path: Path | None = None     # web.toml
     unique_id: str = ""
@@ -77,17 +77,17 @@ def board_model() -> str:
 def load_profile(name: str) -> dict:
     p = PROFILES_DIR / f"{name}.toml"
     if not p.exists():
-        raise ValueError(f"neznámý profil {name!r} (k dispozici: "
+        raise ValueError(f"unknown profile {name!r} (available: "
                          f"{', '.join(sorted(x.stem for x in PROFILES_DIR.glob('*.toml')))})")
     return tomllib.loads(p.read_text())
 
 
 def detect_profile(model: str) -> str:
-    """Profil podle modelu desky (pole match v profiles/*.toml); neznámá deska → pi4."""
+    """Profile by board model (match field in profiles/*.toml); unknown board → pi4."""
     best, best_len = "pi4", 0
     for p in sorted(PROFILES_DIR.glob("*.toml")):
         for m in tomllib.loads(p.read_text()).get("profile", {}).get("match", []):
-            if m in model and len(m) > best_len:      # nejdelší shoda ("Zero 2" před "Zero")
+            if m in model and len(m) > best_len:      # longest match ("Zero 2" before "Zero")
                 best, best_len = p.stem, len(m)
     return best
 
@@ -100,14 +100,14 @@ def _merge(base: dict, over: dict) -> dict:
 
 
 def load(explicit: str | None = None, profile: str | None = None) -> Config:
-    """Konfigurace = profil desky (výchozí hodnoty) přepsaný konfiguračním souborem."""
+    """Configuration = board profile (defaults) overridden by the configuration file."""
     path = find_config(explicit)
     user = {}
     if path is not None and path.exists():
         user = tomllib.loads(path.read_text())
     overlay_path = overlay_path_for(path)
     if overlay_path.exists():
-        user = _merge(user, tomllib.loads(overlay_path.read_text()))   # změny z webu mají přednost
+        user = _merge(user, tomllib.loads(overlay_path.read_text()))   # changes from the web take precedence
     model = board_model()
     name = profile or user.get("server", {}).get("profile", "auto")
     if name == "auto":
@@ -136,7 +136,7 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
 
 
 def overlay_path_for(path: Path | None) -> Path:
-    """web.toml: $RPIHQ_STATE_DIR, jinak vedle konfigurace (je-li zapisovatelná), jinak ~/.config/rpihq-alpaca."""
+    """web.toml: $RPIHQ_STATE_DIR, else next to the configuration (if writable), else ~/.config/rpihq-alpaca."""
     if os.environ.get(STATE_ENV):
         return Path(os.environ[STATE_ENV]) / "web.toml"
     if path is not None and os.access(path.parent, os.W_OK):

@@ -1,12 +1,12 @@
-"""Webové nastavení: heslo (PBKDF2), uložení změn do ``web.toml``, ovládání WiFi profilů.
+"""Web settings: password (PBKDF2), saving changes to ``web.toml``, WiFi profile control.
 
-* Heslo: ``[setup] password = "pbkdf2_sha256$<iter>$<salt hex>$<hash hex>"`` v ``web.toml``
-  (nastavení: ``python -m server.app --set-password-stdin`` – heslo na stdin, neinteraktivně).
-  Bez hesla je nastavení jen pro čtení; s heslem vyžadují změny (i korekce času) HTTP Basic.
-* Změny z webu jdou do ``web.toml`` vedle konfigurace (nebo ``~/.config/rpihq-alpaca/``);
-  ``config.load`` ho načte jako poslední vrstvu (profil → config.toml → web.toml).
-* WiFi: jen existující profily NetworkManageru (``nmcli con up/down <jméno>``) – žádné
-  libovolné příkazy. Vyžaduje oprávnění NM (pravidlo polkit z ``system/install-f5.sh``).
+* Password: ``[setup] password = "pbkdf2_sha256$<iter>$<salt hex>$<hash hex>"`` in ``web.toml``
+  (set with: ``python -m server.app --set-password-stdin`` – password on stdin, non-interactive).
+  Without a password the settings are read-only; with a password, changes (including time correction) require HTTP Basic.
+* Changes from the web go to ``web.toml`` next to the configuration (or ``~/.config/rpihq-alpaca/``);
+  ``config.load`` reads it as the last layer (profile → config.toml → web.toml).
+* WiFi: only existing NetworkManager profiles (``nmcli con up/down <name>``) – no
+  arbitrary commands. Requires NM permission (polkit rule from ``system/install-f5.sh``).
 """
 from __future__ import annotations
 
@@ -19,12 +19,12 @@ import subprocess
 from pathlib import Path
 
 PBKDF2_ITER = 200_000
-EDITABLE = {  # klíč formuláře → (sekce, klíč, typ, popis, vyžaduje restart)
-    "name": ("server", "name", str, "Jméno zařízení", True),
-    "location": ("server", "location", str, "Umístění", True),
-    "profile": ("server", "profile", str, "Profil desky (auto / pi4 / zero2 / zero)", True),
+EDITABLE = {  # form key → (section, key, type, label, requires restart)
+    "name": ("server", "name", str, "Device name", True),
+    "location": ("server", "location", str, "Location", True),
+    "profile": ("server", "profile", str, "Board profile (auto / pi4 / zero2 / zero)", True),
     "discovery": ("server", "discovery", bool, "Alpaca discovery (UDP 32227)", True),
-    "max_exposure_s": ("camera", "max_exposure_s", float, "Uživatelský limit expozice [s] (0 = ověřený)", True),
+    "max_exposure_s": ("camera", "max_exposure_s", float, "User exposure limit [s] (0 = verified)", True),
 }
 
 
@@ -46,7 +46,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def check_basic_auth(header: str | None, stored: str | None) -> bool:
-    """True = povoleno. Bez nastaveného hesla nic nepovolí (volající rozhodne, co je jen pro čtení)."""
+    """True = allowed. Without a password set nothing is allowed (the caller decides what is read-only)."""
     if not stored or not header or not header.lower().startswith("basic "):
         return False
     try:
@@ -68,8 +68,8 @@ def _toml_value(v) -> str:
 
 
 def write_overlay(path: Path, data: dict) -> None:
-    """Jednoduchý zápis TOML (dvě úrovně: sekce → hodnoty) – atomicky přes dočasný soubor."""
-    lines = ["# rpihq-alpaca – změny z webového nastavení (/setup); přepisuje config.toml", ""]
+    """Simple TOML writer (two levels: section → values) – atomic via a temporary file."""
+    lines = ["# rpihq-alpaca – changes from the web settings (/setup); overrides config.toml", ""]
     for sec, vals in data.items():
         lines.append(f"[{sec}]")
         for k, v in vals.items():
@@ -90,13 +90,13 @@ def read_overlay(path: Path) -> dict:
 
 
 def apply_form(overlay: dict, form: dict, profiles: list[str]) -> tuple[dict, list[str]]:
-    """Validuje a aplikuje formulář na overlay; vrací (nový overlay, seznam chyb)."""
+    """Validate and apply the form to the overlay; returns (new overlay, list of errors)."""
     out = {s: dict(v) for s, v in overlay.items()}
     errors = []
     for key, (sec, k, typ, _, _) in EDITABLE.items():
         if key not in form:
             if typ is bool and "_submitted" in form:
-                out.setdefault(sec, {})[k] = False   # nezaškrtnutý checkbox
+                out.setdefault(sec, {})[k] = False   # unchecked checkbox
             continue
         raw = str(form[key]).strip()
         try:
@@ -105,13 +105,13 @@ def apply_form(overlay: dict, form: dict, profiles: list[str]) -> tuple[dict, li
             elif typ is float:
                 val = float(raw.replace(",", "."))
                 if not 0 <= val <= 3600:
-                    raise ValueError("mimo 0–3600 s")
+                    raise ValueError("out of 0–3600 s")
             else:
                 val = raw
                 if len(val) > 80 or any(ord(c) < 32 for c in val):
-                    raise ValueError("příliš dlouhé nebo řídicí znaky")
+                    raise ValueError("too long or contains control characters")
                 if key == "profile" and val not in ["auto", *profiles]:
-                    raise ValueError(f"neznámý profil (auto, {', '.join(profiles)})")
+                    raise ValueError(f"unknown profile (auto, {', '.join(profiles)})")
         except ValueError as e:
             errors.append(f"{key}: {e}")
             continue
@@ -121,7 +121,7 @@ def apply_form(overlay: dict, form: dict, profiles: list[str]) -> tuple[dict, li
 
 def set_password(path: Path, password: str) -> None:
     if len(password) < 8:
-        raise ValueError("heslo musí mít aspoň 8 znaků")
+        raise ValueError("the password must have at least 8 characters")
     ov = read_overlay(path)
     ov.setdefault("setup", {})["password"] = hash_password(password)
     write_overlay(path, ov)
@@ -131,9 +131,9 @@ _overlay_seen: dict[str, int] = {}
 
 
 def refresh_password(cfg) -> None:
-    """Heslo nastavené za běhu (``--set-password-stdin``) platí hned – bez restartu služby.
+    """A password set at runtime (``--set-password-stdin``) applies immediately – without a service restart.
 
-    ``web.toml`` se znovu čte jen při změně času úpravy; nečitelný soubor nechá stávající stav."""
+    ``web.toml`` is re-read only when its modification time changes; an unreadable file keeps the current state."""
     path = getattr(cfg, "overlay_path", None)
     if path is None:
         return
@@ -177,11 +177,11 @@ def wifi_profiles() -> list[dict]:
 
 
 def wifi_action(action: str, name: str) -> tuple[bool, str]:
-    """``up`` / ``down`` pro existující WiFi profil (allowlist = aktuální profily NM)."""
+    """``up`` / ``down`` for an existing WiFi profile (allowlist = current NM profiles)."""
     if action not in ("up", "down"):
-        return False, "neplatná akce"
+        return False, "invalid action"
     names = {p["name"] for p in wifi_profiles()}
     if name not in names or not _NAME_OK.match(name):
-        return False, f"neznámý WiFi profil {name!r}"
+        return False, f"unknown WiFi profile {name!r}"
     rc, out = _nmcli(["con", action, name])
     return rc == 0, out[-300:]

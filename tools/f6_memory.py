@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""F6: paměťová náročnost profilu – RAM, CMA a špičky RSS při plném snímku. JSON na stdout.
+"""F6: memory footprint of a profile – RAM, CMA and RSS peaks with a full frame. JSON to stdout.
 
-Spustí CameraWorker s volbami profilu (profiles/<profil>.toml), udělá --count expozic
-plného snímku a po každé serializuje snímek jako přes HTTP (ImageBytes a jednou JSON,
-po blocích profilu). Měří:
-  * MemAvailable a CmaFree systému: před připojením, po připojení, minimum během běhu,
-  * VmHWM (špička RSS) serveru i kamerového procesu, VmRSS na konci,
-  * odhad celkové potřeby = (MemAvailable před − minimum během) a CMA = (CmaFree před − min).
+Starts CameraWorker with the profile options (profiles/<profile>.toml), takes --count full-frame
+exposures and after each one serializes the frame as over HTTP (ImageBytes and occasionally JSON,
+in the profile's blocks). Measures:
+  * system MemAvailable and CmaFree: before connect, after connect, minimum during the run,
+  * VmHWM (RSS peak) of the server and the camera process, VmRSS at the end,
+  * estimate of the total need = (MemAvailable before − minimum during) and CMA = (CmaFree before − min).
 
   f6_memory.py --profile pi4|zero2|zero [--count 10] [--exp-us 1000] [--json-every 5]
 """
@@ -46,7 +46,7 @@ def status(pid, key):
 
 
 class Sampler(threading.Thread):
-    """Každých 50 ms minimum MemAvailable / CmaFree a maximum RSS kamerového procesu."""
+    """Every 50 ms: minimum MemAvailable / CmaFree and maximum RSS of the camera process."""
 
     def __init__(self, worker):
         super().__init__(daemon=True)
@@ -72,7 +72,7 @@ def main():
     ap.add_argument("--profile", default="pi4")
     ap.add_argument("--count", type=int, default=10)
     ap.add_argument("--exp-us", type=int, default=1000)
-    ap.add_argument("--json-every", type=int, default=5, help="každý N-tý snímek i přes JSON (0 = nikdy)")
+    ap.add_argument("--json-every", type=int, default=5, help="every N-th frame also over JSON (0 = never)")
     a = ap.parse_args()
     prof = cfgmod.load_profile(a.profile)
     opts = dict(prof.get("camera", {}).get("options", {}))

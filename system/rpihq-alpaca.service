@@ -1,5 +1,5 @@
 [Unit]
-Description=rpihq-alpaca – ASCOM Alpaca Camera server pro RPi HQ kameru
+Description=rpihq-alpaca – ASCOM Alpaca Camera server for the RPi HQ camera
 Documentation=file:///opt/rpihq-alpaca/docs/INSTALL.md
 After=network-online.target time-sync.target
 Wants=network-online.target
@@ -17,14 +17,14 @@ Environment=LIBCAMERA_LOG_LEVELS=*:WARN
 Environment=PYTHONUNBUFFERED=1
 ExecStart=/opt/rpihq-alpaca/.venv/bin/python -m server.app
 
-# restart při pádu, zaseknutí (watchdog) i po změně profilu (kód 75 = rpi.apply_profile)
+# restart on crash, hang (watchdog) and after a profile change (code 75 = rpi.apply_profile)
 Restart=on-failure
 RestartSec=3
 RestartForceExitStatus=75
 WatchdogSec=30
 TimeoutStartSec=90
 TimeoutStopSec=20
-# SIGTERM jen serveru (korektně zavře kameru), kamerový proces dostane SIGKILL až po timeoutu
+# SIGTERM only to the server (closes the camera cleanly), the camera process gets SIGKILL only after the timeout
 KillMode=mixed
 
 StateDirectory=rpihq-alpaca

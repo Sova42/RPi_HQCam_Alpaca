@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""F1: barevný test Bayerovy fáze a saturace. JSON na stdout.
+"""F1: colour test of the Bayer phase and saturation. JSON to stdout.
 
-Pro řadu expozic (řízený start, RAW12 plný, identity transform) spočítá pro
-každou pozici 2×2 mřížky (y,x) průměr nad černou úrovní a podíl pixelů na
-MaxADU. U červené homogenní plochy má být nejvyšší kanál R; pro BGGR je R
-na pozici (1,1). Nejdelší expozice ukazuje saturaci.
+For a series of exposures (controlled start, full RAW12, identity transform) computes for
+each position of the 2×2 grid (y,x) the mean above the black level and the fraction of pixels at
+MaxADU. For a red homogeneous surface the highest channel must be R; for BGGR R is
+at position (1,1). The longest exposure shows saturation.
 
   f1_color.py [--exp-us 1000,10000,100000,1000000] [--gain 1.0] [--black 256]
 """
@@ -51,7 +51,7 @@ def main():
     runs = []
     for e in [int(x) for x in a.exp_us.split(",")]:
         fmt, md, img = shot(cam, e, a.gain)
-        # střed snímku (plocha nemusí pokrýt okraje)
+        # frame centre (the surface may not cover the edges)
         c = img[H // 4: 3 * H // 4, W // 4: 3 * W // 4]
         bayer = fmt[1:5]
         phases = {}

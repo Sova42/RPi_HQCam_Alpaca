@@ -1,4 +1,4 @@
-"""F8: provozní robustnost – watchdog expozice, sd_notify, restart po změně profilu, limit požadavků."""
+"""F8: operational robustness – exposure watchdog, sd_notify, restart after a profile change, request limit."""
 import os
 import socket
 import tempfile
@@ -31,7 +31,7 @@ class ExposureWatchdogTest(unittest.TestCase):
             self.assertLess(time.monotonic() - t0, 4)
             s = w.snapshot()
             self.assertEqual(s.state, State.ERROR)
-            self.assertIn("nedorazil", s.error)
+            self.assertIn("did not arrive", s.error)
             w.wait_state(lambda s: not s.restarting, 30)
             self.assertNotEqual(w.child_pid(), pid)
             rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
@@ -60,7 +60,7 @@ class SdNotifyTest(unittest.TestCase):
                     self.assertEqual(srv.recv(100), b"WATCHDOG=1")
                     state["ok"] = False
                     srv.settimeout(1.5)
-                    with self.assertRaises(socket.timeout):     # nezdravý → bez WATCHDOG
+                    with self.assertRaises(socket.timeout):     # unhealthy → no WATCHDOG
                         while True:
                             srv.recv(100)
                     wd.stop.set()
@@ -84,7 +84,7 @@ class ApplyProfileTest(unittest.TestCase):
                 act = lambda prof: dev.dispatch("PUT", "action", Params(
                     {"Action": "rpi.apply_profile", "Parameters": '{"profile": "%s"}' % prof}, True))
                 with self.assertRaises(InvalidOperation):
-                    act("zero2")                                      # bez overlay / restartu
+                    act("zero2")                                      # without overlay / restart
                 dev.overlay_path = Path(d) / "web.toml"
                 calls = []
                 dev.request_restart = calls.append
@@ -92,12 +92,12 @@ class ApplyProfileTest(unittest.TestCase):
                     os.environ.pop("INVOCATION_ID", None)
                     os.environ.pop("NOTIFY_SOCKET", None)
                     with self.assertRaises(InvalidOperation):
-                        act("zero2")                                  # mimo systemd
+                        act("zero2")                                  # outside systemd
                     os.environ["INVOCATION_ID"] = "test"
                     with self.assertRaises(InvalidValue):
-                        act("neexistuje")
+                        act("nonexistent")
                     act("zero2")
-                self.assertEqual(calls, ["profil zero2"])
+                self.assertEqual(calls, ["profile zero2"])
                 self.assertEqual(st.read_overlay(dev.overlay_path)["server"]["profile"], "zero2")
         finally:
             w.disconnect()

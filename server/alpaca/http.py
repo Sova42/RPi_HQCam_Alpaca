@@ -1,4 +1,4 @@
-"""Falcon aplikace: Alpaca Device API v1, Management API a /setup (struktura dle AlpycaDevice)."""
+"""Falcon application: Alpaca Device API v1, Management API and /setup (structure after AlpycaDevice)."""
 from __future__ import annotations
 
 import html
@@ -24,10 +24,10 @@ log = logging.getLogger("rpihq.alpaca")
 
 
 def _password_command() -> str:
-    """Příkaz pro nastavení hesla odpovídající běžícímu serveru (služba systemd × ruční spuštění)."""
+    """Password-setting command matching the running server (systemd service vs. manual start)."""
     if os.environ.get("RPIHQ_STATE_DIR"):
         return "sudo /opt/rpihq-alpaca/system/set-password.sh"
-    return "echo 'heslo' | .venv/bin/python -m server.app --set-password-stdin"
+    return "echo 'password' | .venv/bin/python -m server.app --set-password-stdin"
 
 
 DEVICE_TYPE = "camera"
@@ -35,7 +35,7 @@ DEVICE_NUMBER = 0
 
 
 def _begin(req, resp):
-    """Načte parametry a transakční ID; při chybě protokolu odpoví 400 a vrátí None."""
+    """Load parameters and the transaction ID; on a protocol error respond 400 and return None."""
     try:
         params = Params.from_request(req)
         _, ctid = params.transaction()
@@ -62,24 +62,24 @@ class DeviceResource:
             return
         params, ctid = begun
         if devtype.lower() != DEVICE_TYPE or devtype != devtype.lower():
-            return send_bad_request(resp, f"neznámý typ zařízení {devtype!r}")
+            return send_bad_request(resp, f"unknown device type {devtype!r}")
         if devnum != str(DEVICE_NUMBER):
-            return send_bad_request(resp, f"neznámé číslo zařízení {devnum!r}")
+            return send_bad_request(resp, f"unknown device number {devnum!r}")
         if member != member.lower():
-            return send_bad_request(resp, f"člen {member!r} musí být malými písmeny")
+            return send_bad_request(resp, f"member {member!r} must be lower case")
         binary = (req.method == "GET" and member in IMAGE_MEMBERS
                   and imagebytes.accepts_imagebytes(req.get_header("Accept")))
         try:
             value, found = self.device.dispatch(req.method, member, params)
             if not found:
-                return send_bad_request(resp, f"{req.method} {member} není člen rozhraní Camera")
+                return send_bad_request(resp, f"{req.method} {member} is not a member of the Camera interface")
         except BadRequest as e:
             return send_bad_request(resp, str(e))
         except AlpacaError as e:
-            # chyby vždy jako JSON, i když klient přijímá ImageBytes – viz server/imagebytes.py
+            # errors always as JSON, even if the client accepts ImageBytes – see server/imagebytes.py
             return send_json(resp, envelope(ctid, e, **({"Value": None} if req.method == "GET" else {})))
         except Exception as e:  # noqa: BLE001
-            log.exception("chyba v %s %s", req.method, member)
+            log.exception("error in %s %s", req.method, member)
             return send_json(resp, envelope(ctid, DriverError(f"{type(e).__name__}: {e}")))
         if isinstance(value, ImagePayload) and binary:
             length, stream = imagebytes.image_response(value.frame.pixels, ctid, next_server_transaction_id(),
@@ -97,7 +97,7 @@ class DeviceResource:
             resp.content_length = length
             resp.stream = stream
             return
-        if req.method == "GET" or value is not None:   # PUT s výsledkem: Action, Command*
+        if req.method == "GET" or value is not None:   # PUT with a result: Action, Command*
             send_json(resp, envelope(ctid, Value=value))
         else:
             send_json(resp, envelope(ctid))
@@ -121,7 +121,7 @@ class ManagementResource:
             value = [{"DeviceName": self.device.name, "DeviceType": "Camera",
                       "DeviceNumber": DEVICE_NUMBER, "UniqueID": self.device.unique_id}]
         else:
-            return send_bad_request(resp, f"neznámý management požadavek {what!r}")
+            return send_bad_request(resp, f"unknown management request {what!r}")
         send_json(resp, envelope(ctid, Value=value))
 
 
@@ -137,54 +137,54 @@ class SetupResource:
         info = s.info
         rows = [
             ("Server", f"{self.server_info['ServerName']} {self.server_info['ManufacturerVersion']}"),
-            ("Zařízení", f"{self.device.name} (camera/0, UUID {self.device.unique_id})"),
-            ("Stav", s.state.value + (f" – {s.error}" if s.error else "")),
+            ("Device", f"{self.device.name} (camera/0, UUID {self.device.unique_id})"),
+            ("State", s.state.value + (f" – {s.error}" if s.error else "")),
             ("Backend", info.backend if info else "–"),
-            ("Verze", ", ".join(f"{k} {v}" for k, v in (info.versions.items() if info else []))),
-            ("Režimy", ", ".join(m.id for m in info.sensor.modes) if info else "–"),
-            ("Teplota senzoru", f"{s.temperature_c} °C" if s.temperature_c is not None else "–"),
-            ("Snímků", str(s.frames_completed)),
+            ("Versions", ", ".join(f"{k} {v}" for k, v in (info.versions.items() if info else []))),
+            ("Modes", ", ".join(m.id for m in info.sensor.modes) if info else "–"),
+            ("Sensor temperature", f"{s.temperature_c} °C" if s.temperature_c is not None else "–"),
+            ("Frames", str(s.frames_completed)),
             ("Hostname", f"{socket.gethostname()}.local"),
-            ("Adresy", ", ".join(f"{k} {', '.join(v['ipv4'])}" for k, v in diagnostics.interfaces().items()
+            ("Addresses", ", ".join(f"{k} {', '.join(v['ipv4'])}" for k, v in diagnostics.interfaces().items()
                                  if v["ipv4"] and k != "lo") or "–"),
             ("Port", str(self.port)),
         ]
         ts = self.device.timesync.status()
-        mode = {"ntp": "NTP synchronizováno", "client-offset": "korekce z klienta",
-                "unsynchronized": "NESYNCHRONIZOVÁNO"}[ts["mode"]]
+        mode = {"ntp": "NTP synchronized", "client-offset": "correction from client",
+                "unsynchronized": "NOT SYNCHRONIZED"}[ts["mode"]]
         off = ts["client_offset"]
-        rows.append(("Čas", f"{mode}; server {ts['server_utc'][:23]} UTC"
-                     + (f"; korekce {off['offset_s']:+.3f} s ± {off['uncertainty_s'] * 1000:.0f} ms"
-                        f" ({off['source']}, před {off['age_s']:.0f} s)" if off else "")))
+        rows.append(("Time", f"{mode}; server {ts['server_utc'][:23]} UTC"
+                     + (f"; correction {off['offset_s']:+.3f} s ± {off['uncertainty_s'] * 1000:.0f} ms"
+                        f" ({off['source']}, {off['age_s']:.0f} s ago)" if off else "")))
         thr = diagnostics.throttled()
         if thr is not None:
-            rows.append(("Napájení", f"{thr['raw']} " + (", ".join(thr["flags"]) or "OK")))
+            rows.append(("Power", f"{thr['raw']} " + (", ".join(thr["flags"]) or "OK")))
         body = "".join(f"<tr><th>{html.escape(k)}</th><td>{html.escape(v)}</td></tr>" for k, v in rows)
         resp.content_type = "text/html; charset=utf-8"
         resp.text = (
-            "<!doctype html><html lang=cs><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+            "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width'>"
             "<title>rpihq-alpaca</title><style>body{font-family:sans-serif;margin:1.5em;max-width:50em}"
             "th{text-align:left;padding-right:1em;vertical-align:top}td,th{padding:.25em}"
             "button{font-size:1em;padding:.4em .8em}</style>"
             f"<h1>RPi HQ Camera – Alpaca</h1><table>{body}</table>"
-            "<h2>Čas</h2><p>Bez NTP (USB gadget, hotspot v terénu) nastavte čas podle tohoto počítače – "
-            "korekce se použije pro LastExposureStartTime. Systémové hodiny se nemění.</p>"
-            "<button id=sync>Synchronizovat čas z tohoto počítače</button> <span id=out></span>"
+            "<h2>Time</h2><p>Without NTP (USB gadget, hotspot in the field) set the time from this computer – "
+            "the correction is used for LastExposureStartTime. The system clock is not changed.</p>"
+            "<button id=sync>Synchronize time from this computer</button> <span id=out></span>"
             f"<script>{_SYNC_JS}</script>"
             + self._settings_html(req.get_param("msg"))
-            + "<p><a href='/api/rpihq/diagnostics'>Diagnostika (JSON)</a></p></html>")
+            + "<p><a href='/api/rpihq/diagnostics'>Diagnostics (JSON)</a></p></html>")
 
     def _settings_html(self, msg: str | None) -> str:
         cfg = self.cfg
         if cfg is None:
             return ""
         settings_mod.refresh_password(cfg)
-        h = ["<h2>Nastavení</h2>"]
+        h = ["<h2>Settings</h2>"]
         if msg:
             h.append(f"<p><b>{html.escape(msg)}</b></p>")
         if not cfg.password_hash:
-            h.append("<p><b>Nastavení je jen pro čtení (pole nejdou měnit), dokud není nastaveno heslo.</b> "
-                     "Nastavte ho na RPi (přes ssh) a stránku načtěte znovu:<br>"
+            h.append("<p><b>Settings are read-only (fields cannot be changed) until a password is set.</b> "
+                     "Set it on the RPi (over ssh) and reload the page:<br>"
                      f"<code>{html.escape(_password_command())}</code></p>")
         cur = {"name": cfg.name, "location": cfg.location, "profile": cfg.profile,
                "discovery": cfg.discovery, "max_exposure_s": cfg.max_exposure_s}
@@ -201,18 +201,18 @@ class SetupResource:
             else:
                 inp = f"<input name={key} value='{html.escape(str(v), quote=True)}' size=30{dis}>"
             h.append(f"<tr><th>{html.escape(label)}{' *' if restart else ''}</th><td>{inp}</td></tr>")
-        h.append(f"</table><button{dis}>Uložit</button> <small>* projeví se po restartu serveru; "
-                 f"profil nyní: {html.escape(cfg.profile)}</small></form>")
+        h.append(f"</table><button{dis}>Save</button> <small>* takes effect after a server restart; "
+                 f"current profile: {html.escape(cfg.profile)}</small></form>")
         wifi = settings_mod.wifi_profiles()
         if wifi:
             h.append("<h2>WiFi</h2><form method=post action='/setup/network'><table>")
             for p in wifi:
                 n = html.escape(p["name"], quote=True)
                 act = "down" if p["active"] else "up"
-                h.append(f"<tr><td>{n}</td><td>{'aktivní' if p['active'] else ''}</td><td>"
-                         f"<button name=conn value='{act}:{n}'{dis}>{'Odpojit' if p['active'] else 'Připojit'}"
+                h.append(f"<tr><td>{n}</td><td>{'active' if p['active'] else ''}</td><td>"
+                         f"<button name=conn value='{act}:{n}'{dis}>{'Disconnect' if p['active'] else 'Connect'}"
                          f"</button></td></tr>")
-            h.append("</table></form><p><small>Přepnutí sítě může přerušit spojení s touto stránkou.</small></p>")
+            h.append("</table></form><p><small>Switching the network may interrupt the connection to this page.</small></p>")
         return "".join(h)
 
 
@@ -228,16 +228,16 @@ def _deny(resp, cfg):
     if cfg is None or not cfg.password_hash:
         resp.status = falcon.HTTP_403
         resp.content_type = "text/plain; charset=utf-8"
-        resp.text = "webové nastavení není povoleno – nastavte heslo (--set-password-stdin)"
+        resp.text = "web settings are not enabled – set a password (--set-password-stdin)"
     else:
         resp.status = falcon.HTTP_401
         resp.set_header("WWW-Authenticate", 'Basic realm="rpihq-alpaca", charset="UTF-8"')
         resp.content_type = "text/plain; charset=utf-8"
-        resp.text = "vyžaduje heslo"
+        resp.text = "password required"
 
 
 class SettingsResource:
-    """POST /setup/settings – uloží formulář do web.toml (změny se projeví po restartu)."""
+    """POST /setup/settings – saves the form to web.toml (changes take effect after a restart)."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -250,17 +250,17 @@ class SettingsResource:
         ov, errors = settings_mod.apply_form(settings_mod.read_overlay(self.cfg.overlay_path), form,
                                              config_mod.profile_names())
         if errors:
-            msg = "Neuloženo: " + "; ".join(errors)
+            msg = "Not saved: " + "; ".join(errors)
         else:
             settings_mod.write_overlay(self.cfg.overlay_path, ov)
-            msg = "Uloženo – projeví se po restartu serveru"
-            log.info("webové nastavení uloženo do %s", self.cfg.overlay_path)
+            msg = "Saved – takes effect after a server restart"
+            log.info("web settings saved to %s", self.cfg.overlay_path)
         raise falcon.HTTPSeeOther("/setup?" + falcon.util.uri.encode_value("msg") + "=" +
                                   falcon.util.uri.encode_value(msg))
 
 
 class NetworkResource:
-    """POST /setup/network conn=up:<profil>|down:<profil> – jen existující WiFi profily NM."""
+    """POST /setup/network conn=up:<profile>|down:<profile> – only existing NM WiFi profiles."""
 
     def __init__(self, cfg):
         self.cfg = cfg
@@ -272,15 +272,15 @@ class NetworkResource:
         action, _, name = str(form.get("conn", "")).partition(":")
         ok, out = settings_mod.wifi_action(action, name)
         log.info("WiFi %s %s: %s %s", action, name, ok, out)
-        msg = f"WiFi {action} {name}: {'OK' if ok else 'chyba'} {out}"
+        msg = f"WiFi {action} {name}: {'OK' if ok else 'error'} {out}"
         raise falcon.HTTPSeeOther("/setup?msg=" + falcon.util.uri.encode_value(msg[:300]))
 
 
-# Měření odchylky: 8× GET serverového času, vybere se vzorek s nejmenším RTT,
-# odchylka = střed intervalu klienta − čas serveru; výsledek PUT na server.
+# Offset measurement: 8× GET of the server time, the sample with the smallest RTT is chosen,
+# offset = midpoint of the client interval − server time; the result is PUT to the server.
 _SYNC_JS = """
 document.getElementById('sync').onclick = async () => {
-  const out = document.getElementById('out'); out.textContent = 'měřím…';
+  const out = document.getElementById('out'); out.textContent = 'measuring…';
   let best = null;
   for (let i = 0; i < 8; i++) {
     const t0 = Date.now();
@@ -292,21 +292,21 @@ document.getElementById('sync').onclick = async () => {
   const body = new URLSearchParams({offset_s: best.off, rtt_s: best.rtt, source: 'setup-page'});
   const r = await fetch('/api/rpihq/time', {method: 'PUT', body});
   const j = await r.json();
-  out.textContent = r.ok ? `korekce ${best.off.toFixed(3)} s (RTT ${(best.rtt*1000).toFixed(0)} ms), režim ${j.mode}`
-                         : `chyba: ${JSON.stringify(j)}`;
+  out.textContent = r.ok ? `correction ${best.off.toFixed(3)} s (RTT ${(best.rtt*1000).toFixed(0)} ms), mode ${j.mode}`
+                         : `error: ${JSON.stringify(j)}`;
 };
 """
 
 
 class TimeResource:
-    """/api/rpihq/time – GET čas serveru a stav, PUT korekce (offset_s, rtt_s, source), DELETE zrušení."""
+    """/api/rpihq/time – GET server time and state, PUT correction (offset_s, rtt_s, source), DELETE clear."""
 
     def __init__(self, device: AscomCamera, cfg=None):
         self.ts = device.timesync
         self.cfg = cfg
 
     def _guard(self, req, resp) -> bool:
-        """S nastaveným heslem vyžaduje korekce času přihlášení; bez hesla je volná (terén)."""
+        """With a password set, time correction requires login; without a password it is open (field use)."""
         if self.cfg is not None:
             settings_mod.refresh_password(self.cfg)
         if self.cfg is not None and self.cfg.password_hash and not _auth_ok(req, self.cfg):
@@ -328,8 +328,8 @@ class TimeResource:
             self.ts.set_offset(off, rtt, src)
         except (KeyError, ValueError, TypeError) as e:
             resp.status = falcon.HTTP_400
-            return _send_plain_json(resp, {"error": f"neplatná korekce: {e}"}, status=falcon.HTTP_400)
-        log.info("korekce času %+.3f s (RTT %.0f ms) od %s", off, rtt * 1000, src)
+            return _send_plain_json(resp, {"error": f"invalid correction: {e}"}, status=falcon.HTTP_400)
+        log.info("time correction %+.3f s (RTT %.0f ms) from %s", off, rtt * 1000, src)
         _send_plain_json(resp, self.ts.status())
 
     def on_delete(self, req, resp):

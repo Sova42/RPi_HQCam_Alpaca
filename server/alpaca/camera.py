@@ -1,16 +1,16 @@
-"""ASCOM Camera V4 nad ``CameraWorker`` – logika členů nezávislá na HTTP.
+"""ASCOM Camera V4 on top of ``CameraWorker`` – member logic independent of HTTP.
 
-Každý člen rozhraní = metoda ``get_<člen>(params)`` / ``put_<člen>(params)``
-(jméno malými písmeny jako v URL). Vrací hodnotu ``Value`` nebo ``None``;
-chyby zařízení jako ``AlpacaError``. ``imagearray`` vrací ``ImagePayload``,
-který HTTP vrstva serializuje po blocích.
+Each interface member = a method ``get_<member>(params)`` / ``put_<member>(params)``
+(lower-case name as in the URL). Returns the ``Value`` or ``None``;
+device errors as ``AlpacaError``. ``imagearray`` returns an ``ImagePayload``,
+which the HTTP layer serializes in chunks.
 
-Konzervativní příznaky (Plan.md): CanStopExposure=False, CanAbortExposure=True
-(ověřeno F1/F2), offset ani chlazení nepodporovány, binning jen 1×1 se SW ROI.
+Conservative flags (Plan.md): CanStopExposure=False, CanAbortExposure=True
+(verified F1/F2), neither offset nor cooling supported, binning only 1×1 with SW ROI.
 
-Gain (rozhodnutí 9. 11. 2026): režim seznamu – ``Gains`` = skutečné kroky registru
-IMX477 (``modes/imx477.json`` → ``gain_steps``), ``Gain`` = index; GainMin/GainMax
-→ NotImplemented. Každá položka je přesně hodnota, kterou senzor nastaví.
+Gain (decision 2026-11-09): list mode – ``Gains`` = actual IMX477 register steps
+(``modes/imx477.json`` → ``gain_steps``), ``Gain`` = index; GainMin/GainMax
+→ NotImplemented. Each item is exactly the value the sensor sets.
 """
 from __future__ import annotations
 
@@ -37,11 +37,11 @@ CAM_IDLE, CAM_WAITING, CAM_EXPOSING, CAM_READING, CAM_DOWNLOAD, CAM_ERROR = rang
 _STATE_MAP = {State.IDLE: CAM_IDLE, State.PREPARING: CAM_WAITING, State.EXPOSING: CAM_EXPOSING,
               State.READING: CAM_READING, State.ERROR: CAM_ERROR}
 
-# členy, které fungují i bez připojení
+# members that work without a connection
 _STATIC = {"description", "driverinfo", "driverversion", "interfaceversion", "name", "supportedactions",
            "connected", "connecting", "connect", "disconnect", "action"}
 
-# Typovaná rozšíření (Action) – jen tato jména, parametry JSON s povolenými klíči.
+# Typed extensions (Action) – only these names, JSON parameters with allowed keys.
 SUPPORTED_ACTIONS = ("rpi.get_capabilities", "rpi.get_sensor_modes", "rpi.get_last_frame_metadata",
                      "rpi.get_diagnostics", "rpi.get_time", "rpi.set_time", "rpi.clear_time",
                      "rpi.apply_profile")
@@ -53,7 +53,7 @@ class ImagePayload:
 
 
 def fits_time(dt: datetime) -> str:
-    """FITS / ASCOM formát UTC: yyyy-mm-ddThh:mm:ss.fff (bez zóny)."""
+    """FITS / ASCOM UTC format: yyyy-mm-ddThh:mm:ss.fff (no zone)."""
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.") + f"{dt.microsecond // 1000:03d}"
 
 
@@ -71,15 +71,15 @@ class AscomCamera:
         self._mode_index = 0
         self._start_x = 0
         self._start_y = 0
-        self._num_x: int | None = None   # None = celý režim (doplní se po připojení)
+        self._num_x: int | None = None   # None = whole mode (filled in after connect)
         self._num_y: int | None = None
         self._gain_index = 0
         self._last_duration_s: float | None = None
-        self.overlay_path = None          # web.toml (nastaví app.build)
-        self.request_restart = None       # callable(důvod) – nastaví app.main
+        self.overlay_path = None          # web.toml (set by app.build)
+        self.request_restart = None       # callable(reason) – set by app.main
         self.restart_requested = None
-        # Connect/Disconnect (asynchronní, Platform 7) se provádějí v jednom vlákně v pořadí
-        # příchodu – opakované a střídané volání tak nikdy neběží souběžně.
+        # Connect/Disconnect (asynchronous, Platform 7) run in a single thread in arrival
+        # order – repeated and alternating calls therefore never run concurrently.
         self._life_q: queue.Queue = queue.Queue()
         self._life_pending = 0
         self._life_thread = threading.Thread(target=self._life_loop, name="ascom-lifecycle", daemon=True)
@@ -93,9 +93,9 @@ class AscomCamera:
                     self.worker.connect(wait=True, timeout=120)
                 else:
                     self.worker.disconnect()
-            except Exception as e:  # noqa: BLE001 – stav a chyba jsou ve snapshotu workeru
+            except Exception as e:  # noqa: BLE001 – state and error are in the worker snapshot
                 import logging
-                logging.getLogger("rpihq.alpaca").warning("%s selhalo: %s", op, e)
+                logging.getLogger("rpihq.alpaca").warning("%s failed: %s", op, e)
             finally:
                 with self._lock:
                     self._life_pending -= 1
@@ -109,7 +109,7 @@ class AscomCamera:
         with self._lock:
             return self._life_pending > 0
 
-    # -------------------------------------------------- pomocné
+    # -------------------------------------------------- helpers
 
     def dispatch(self, method: str, member: str, params: Params):
         fn = getattr(self, f"{method.lower()}_{member}", None)
@@ -133,7 +133,7 @@ class AscomCamera:
         return self.worker.snapshot()
 
     def _modes(self):
-        """Režimy pro ReadoutModes: výchozí (plný) režim jako index 0, ostatní v pořadí deskriptoru."""
+        """Modes for ReadoutModes: the default (full) mode as index 0, the others in descriptor order."""
         info = self._snap().info
         if info is None:
             raise NotConnected()
@@ -147,13 +147,13 @@ class AscomCamera:
     def _limits(self):
         return self.worker.limits(self._mode().id).effective
 
-    # -------------------------------------------------- společné členy zařízení
+    # -------------------------------------------------- common device members
 
     def get_description(self, p):
         return self.description
 
     def get_driverinfo(self, p):
-        return "rpihq-alpaca – ASCOM Alpaca server pro RPi HQ kameru (Picamera2/libcamera)"
+        return "rpihq-alpaca – ASCOM Alpaca server for the RPi HQ camera (Picamera2/libcamera)"
 
     def get_driverversion(self, p):
         return self.driver_version
@@ -168,7 +168,7 @@ class AscomCamera:
         return list(SUPPORTED_ACTIONS)
 
     def put_action(self, p):
-        """ASCOM Action: jméno bez ohledu na velikost písmen, Parameters = JSON objekt (nebo prázdné)."""
+        """ASCOM Action: case-insensitive name, Parameters = JSON object (or empty)."""
         name = p.str("Action").strip().lower()
         if name not in SUPPORTED_ACTIONS:
             raise ActionNotImplemented(p.str("Action"))
@@ -176,21 +176,21 @@ class AscomCamera:
         try:
             args = json.loads(raw) if raw else {}
         except ValueError:
-            raise InvalidValue(f"Parameters není JSON: {raw[:80]!r}") from None
+            raise InvalidValue(f"Parameters is not JSON: {raw[:80]!r}") from None
         if not isinstance(args, dict):
-            raise InvalidValue("Parameters musí být JSON objekt")
+            raise InvalidValue("Parameters must be a JSON object")
         allowed = {"rpi.set_time": {"offset_s", "rtt_s", "source"},
                    "rpi.apply_profile": {"profile"}}.get(name, set())
         extra = set(args) - allowed
         if extra:
-            raise InvalidValue(f"{name}: nepovolené parametry {sorted(extra)}")
+            raise InvalidValue(f"{name}: disallowed parameters {sorted(extra)}")
         result = getattr(self, "_action_" + name.split(".", 1)[1])(args)
         return json.dumps(result, ensure_ascii=False, default=str)
 
     def _need_info(self):
         info = self._snap().info
         if info is None:
-            raise NotConnected("údaje o kameře jsou k dispozici po prvním připojení")
+            raise NotConnected("camera details are available after the first connect")
         return info
 
     def _action_get_capabilities(self, args):
@@ -217,7 +217,7 @@ class AscomCamera:
     def _action_get_last_frame_metadata(self, args):
         f = self._snap().last_frame
         if f is None:
-            raise InvalidOperation("zatím nebyla pořízena žádná expozice")
+            raise InvalidOperation("no exposure has been taken yet")
         d = f.summary()
         d["start_utc_corrected"] = self.timesync.correct(f.start_utc).isoformat()
         d["metadata"] = dict(f.metadata)
@@ -239,23 +239,23 @@ class AscomCamera:
         return self.timesync.status()
 
     def _action_apply_profile(self, args):
-        """Uloží profil do web.toml a restartuje server (jen pod systemd – jinak by jen skončil)."""
+        """Save the profile to web.toml and restart the server (only under systemd – otherwise it would just exit)."""
         from server import config as config_mod
         from server import sdnotify
         from server import settings as settings_mod
         prof = str(args.get("profile", ""))
         if prof not in ["auto", *config_mod.profile_names()]:
-            raise InvalidValue(f"neznámý profil {prof!r}")
+            raise InvalidValue(f"unknown profile {prof!r}")
         if self.overlay_path is None or self.request_restart is None:
-            raise InvalidOperation("změna profilu není v tomto spuštění k dispozici")
+            raise InvalidOperation("profile change is not available in this run")
         if not sdnotify.under_systemd():
-            raise InvalidOperation("restart je možný jen ve službě systemd (rpihq-alpaca.service)")
+            raise InvalidOperation("restart is only possible in the systemd service (rpihq-alpaca.service)")
         if self._snap().state in BUSY:
-            raise InvalidOperation("nelze během expozice")
+            raise InvalidOperation("not possible during an exposure")
         ov = settings_mod.read_overlay(self.overlay_path)
         ov.setdefault("server", {})["profile"] = prof
         settings_mod.write_overlay(self.overlay_path, ov)
-        self.request_restart(f"profil {prof}")
+        self.request_restart(f"profile {prof}")
         return {"profile": prof, "restart": True}
 
     def _action_clear_time(self, args):
@@ -293,7 +293,7 @@ class AscomCamera:
         deadline = time.monotonic() + timeout
         while self._life_busy():
             if time.monotonic() > deadline:
-                raise DriverError("připojení / odpojení nedoběhlo včas")
+                raise DriverError("connect / disconnect did not finish in time")
             time.sleep(0.01)
 
     def _connect_sync(self):
@@ -301,7 +301,7 @@ class AscomCamera:
         try:
             self.worker.connect(wait=True, timeout=120)
         except (NotConnectedError, TimeoutError) as e:
-            raise DriverError(f"připojení selhalo: {e}") from None
+            raise DriverError(f"connect failed: {e}") from None
         with self._lock:
             if self._mode_index >= len(self._modes()):
                 self._mode_index = 0
@@ -322,7 +322,7 @@ class AscomCamera:
         items.append(("TimeStamp", self.timesync.now_utc().strftime("%Y-%m-%dT%H:%M:%S.%f")[:-3]))
         return [{"Name": n, "Value": v} for n, v in items]
 
-    # -------------------------------------------------- geometrie a senzor
+    # -------------------------------------------------- geometry and sensor
 
     def get_bayeroffsetx(self, p):
         return self._bayer()[0]
@@ -347,7 +347,7 @@ class AscomCamera:
         return self._mode().height
 
     def get_pixelsizex(self, p):
-        # binned režim senzoru: efektivní pixel = binning × fyzický pixel (2028×1520 → 3,1 µm)
+        # binned sensor mode: effective pixel = binning × physical pixel (2028×1520 → 3.1 µm)
         return round(self._snap().info.sensor.pixel_size_um[0] * self._mode().bin_factor, 6)
 
     def get_pixelsizey(self, p):
@@ -370,7 +370,7 @@ class AscomCamera:
 
     def _set_bin(self, v):
         if v != 1:
-            raise InvalidValue(f"binning {v} není podporován (jen 1)")
+            raise InvalidValue(f"binning {v} is not supported (only 1)")
 
     def get_maxbinx(self, p):
         return 1
@@ -412,9 +412,9 @@ class AscomCamera:
         i = p.int("ReadoutMode")
         modes = self._modes()
         if not 0 <= i < len(modes):
-            raise InvalidValue(f"ReadoutMode {i} mimo 0–{len(modes) - 1}")
+            raise InvalidValue(f"ReadoutMode {i} out of 0–{len(modes) - 1}")
         if self._snap().state in BUSY:
-            raise InvalidOperation("nelze měnit režim během expozice")
+            raise InvalidOperation("cannot change the mode during an exposure")
         with self._lock:
             if i != self._mode_index:
                 self._mode_index = i
@@ -434,7 +434,7 @@ class AscomCamera:
     def put_fastreadout(self, p):
         raise NotImplementedAlpaca("FastReadout")
 
-    # -------------------------------------------------- expozice
+    # -------------------------------------------------- exposure
 
     def get_exposuremin(self, p):
         return self._limits().exposure_us.lo / 1e6
@@ -469,21 +469,21 @@ class AscomCamera:
         mode = self._mode()
         lim = self._limits()
         if duration < 0:
-            raise InvalidValue(f"Duration {duration} je záporná")
+            raise InvalidValue(f"Duration {duration} is negative")
         exposure_us = int(round(duration * 1e6))
         if not lim.exposure_us.contains(exposure_us):
-            raise InvalidValue(f"Duration {duration} s mimo {lim.exposure_us.lo / 1e6}–{lim.exposure_us.hi / 1e6} s")
+            raise InvalidValue(f"Duration {duration} s out of {lim.exposure_us.lo / 1e6}–{lim.exposure_us.hi / 1e6} s")
         nx = mode.width if self._num_x is None else self._num_x
         ny = mode.height if self._num_y is None else self._num_y
         sx, sy = self._start_x, self._start_y
         if nx < 1 or ny < 1 or sx < 0 or sy < 0 or sx + nx > mode.width or sy + ny > mode.height:
             raise InvalidValue(f"subframe StartX={sx} StartY={sy} NumX={nx} NumY={ny} "
-                               f"přesahuje {mode.width}×{mode.height}")
+                               f"exceeds {mode.width}×{mode.height}")
         if self._snap().state in BUSY:
-            raise InvalidOperation("expozice už probíhá")
+            raise InvalidOperation("an exposure is already in progress")
         gains = self._gains()
         if not 0 <= self._gain_index < len(gains):
-            raise InvalidValue(f"Gain {self._gain_index} mimo 0–{len(gains) - 1}")
+            raise InvalidValue(f"Gain {self._gain_index} out of 0–{len(gains) - 1}")
         self.worker.start_exposure(exposure_us, gains[self._gain_index], mode_id=mode.id,
                                    roi=Roi(sx, sy, nx, ny), light=light)
         self._last_duration_s = duration
@@ -511,19 +511,19 @@ class AscomCamera:
         s = self._snap()
         pc = self._percent(s)
         if pc is None:
-            raise InvalidOperation(f"PercentCompleted není k dispozici (stav {s.state.value})")
+            raise InvalidOperation(f"PercentCompleted is not available (state {s.state.value})")
         return pc
 
     def get_imageready(self, p):
         s = self._snap()
         if s.state == State.ERROR:
-            raise DriverError(f"expozice selhala: {s.error}")
+            raise DriverError(f"exposure failed: {s.error}")
         return s.image_ready
 
     def _frame(self) -> FrameRecord:
         s = self._snap()
         if not s.image_ready or s.last_frame is None:
-            raise InvalidOperation("žádný snímek není připraven")
+            raise InvalidOperation("no image is ready")
         return s.last_frame
 
     def get_imagearray(self, p):
@@ -535,14 +535,14 @@ class AscomCamera:
     def _last(self) -> FrameRecord:
         f = self._snap().last_frame
         if f is None:
-            raise InvalidOperation("zatím nebyla pořízena žádná expozice")
+            raise InvalidOperation("no exposure has been taken yet")
         return f
 
     def get_lastexposureduration(self, p):
         return self._last().exposure_us / 1e6
 
     def get_lastexposurestarttime(self, p):
-        # korekce času z klienta, pokud systém nemá NTP (server/timesync.py)
+        # time correction from the client if the system has no NTP (server/timesync.py)
         return fits_time(self.timesync.correct(self._last().start_utc))
 
     def get_subexposureduration(self, p):
@@ -564,14 +564,14 @@ class AscomCamera:
         v = p.int("Gain")
         n = len(self._gains())
         if not 0 <= v < n:
-            raise InvalidValue(f"Gain {v} mimo index 0–{n - 1} (viz Gains)")
+            raise InvalidValue(f"Gain {v} out of index 0–{n - 1} (see Gains)")
         self._gain_index = v
 
     def get_gainmin(self, p):
-        raise NotImplementedAlpaca("GainMin (gain je v režimu seznamu Gains)")
+        raise NotImplementedAlpaca("GainMin (gain is in Gains list mode)")
 
     def get_gainmax(self, p):
-        raise NotImplementedAlpaca("GainMax (gain je v režimu seznamu Gains)")
+        raise NotImplementedAlpaca("GainMax (gain is in Gains list mode)")
 
     def get_gains(self, p):
         return [f"{g:.2f}x" for g in self._gains()]
@@ -591,7 +591,7 @@ class AscomCamera:
     def get_offsets(self, p):
         raise NotImplementedAlpaca("Offsets")
 
-    # -------------------------------------------------- teplota a chlazení
+    # -------------------------------------------------- temperature and cooling
 
     def get_ccdtemperature(self, p):
         s = self._snap()
@@ -599,7 +599,7 @@ class AscomCamera:
             raise NotImplementedAlpaca("CCDTemperature")
         t = s.temperature_c
         if t is None:
-            raise InvalidOperation("teplota senzoru zatím není známa")
+            raise InvalidOperation("sensor temperature is not known yet")
         return t
 
     def get_cansetccdtemperature(self, p):
@@ -627,10 +627,10 @@ class AscomCamera:
         raise NotImplementedAlpaca("HeatSinkTemperature")
 
     def get_electronsperadu(self, p):
-        raise NotImplementedAlpaca("ElectronsPerADU (neměřeno)")
+        raise NotImplementedAlpaca("ElectronsPerADU (not measured)")
 
     def get_fullwellcapacity(self, p):
-        raise NotImplementedAlpaca("FullWellCapacity (neměřeno)")
+        raise NotImplementedAlpaca("FullWellCapacity (not measured)")
 
 
 __all__ = ["AscomCamera", "ImagePayload", "fits_time", "AlpacaError"]

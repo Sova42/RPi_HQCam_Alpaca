@@ -1,11 +1,11 @@
-"""Tři vrstvy limitů expozice a gainu: backend → ověřený → uživatelský.
+"""Three layers of exposure and gain limits: backend → verified → user.
 
-* backend – co hlásí libcamera pro daný režim (mimo něj libcamera hodnotu tiše změní),
-* ověřený – rozsah doložený měřením (F1); u neověřeného režimu se rovná backendu,
-* uživatelský – volitelné zúžení z konfigurace; nesmí vrstvu pod sebou rozšířit.
+* backend – what libcamera reports for the given mode (outside it libcamera silently changes the value),
+* verified – range backed by measurement (F1); for an unverified mode it equals backend,
+* user – optional narrowing from configuration; must not widen the layer below it.
 
-Hodnota mimo efektivní rozsah se vždy odmítne (``LimitError``), nikdy se tiše
-nezkrátí ani neprodlouží.
+A value outside the effective range is always rejected (``LimitError``), never silently
+shortened or extended.
 """
 from __future__ import annotations
 
@@ -13,11 +13,11 @@ from dataclasses import dataclass
 
 
 class LimitError(ValueError):
-    """Požadovaná hodnota je mimo povolený rozsah (ASCOM InvalidValue)."""
+    """The requested value is outside the allowed range (ASCOM InvalidValue)."""
 
     def __init__(self, quantity: str, value, layer: str, rng: "Range"):
         self.quantity, self.value, self.layer, self.range = quantity, value, layer, rng
-        super().__init__(f"{quantity}={value} mimo rozsah {rng.lo}–{rng.hi} (vrstva {layer})")
+        super().__init__(f"{quantity}={value} out of range {rng.lo}–{rng.hi} (layer {layer})")
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,7 @@ class Range:
 
     def __post_init__(self):
         if self.lo > self.hi:
-            raise ValueError(f"prázdný rozsah {self.lo}–{self.hi}")
+            raise ValueError(f"empty range {self.lo}–{self.hi}")
 
     def contains(self, v) -> bool:
         return self.lo <= v <= self.hi
@@ -56,22 +56,22 @@ class LimitLayers:
 
     def __post_init__(self):
         if not self.verified.within(self.backend):
-            raise ValueError("ověřené limity přesahují limity backendu")
+            raise ValueError("verified limits exceed backend limits")
         if self.user is not None and not self.user.within(self.verified):
-            raise ValueError("uživatelské limity přesahují ověřené limity")
+            raise ValueError("user limits exceed verified limits")
 
     @classmethod
     def for_mode(cls, mode, user: LimitSet | None = None, allow_unverified: bool = False) -> "LimitLayers":
-        """Vrstvy pro režim (``camera.modes.ModeInfo``). Neověřený režim jen s ``allow_unverified``."""
+        """Layers for a mode (``camera.modes.ModeInfo``). Unverified mode only with ``allow_unverified``."""
         verified = mode.verified_limits
         if verified is None:
             if not allow_unverified:
-                raise ValueError(f"režim {mode.id} nemá ověřené limity")
+                raise ValueError(f"mode {mode.id} has no verified limits")
             verified = mode.backend_limits
         if user is not None:
-            # uživatelský rozsah zúží ověřený; pokud jej přesahuje, je to chyba konfigurace
+            # the user range narrows the verified one; exceeding it is a configuration error
             if not user.within(verified):
-                raise ValueError(f"uživatelské limity přesahují ověřené limity režimu {mode.id}")
+                raise ValueError(f"user limits exceed verified limits of mode {mode.id}")
         return cls(mode.backend_limits, verified, user)
 
     @property

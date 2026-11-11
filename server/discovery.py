@@ -1,8 +1,8 @@
-"""Alpaca Discovery: UDP 32227, odpověď ``{"AlpacaPort": port}`` na ``alpacadiscovery1``.
+"""Alpaca Discovery: UDP 32227, reply ``{"AlpacaPort": port}`` to ``alpacadiscovery1``.
 
-Naslouchá na všech IPv4 rozhraních (eth0, wlan0, usb0) se sdíleným socketem
-(SO_REUSEADDR / SO_REUSEPORT), aby mohl běžet souběžně s jinými Alpaca servery.
-IPv6 (multicast ff12::a1:9aa3) zatím není – doplnit v F5, pokud to klienti potřebují.
+Listens on all IPv4 interfaces (eth0, wlan0, usb0) with a shared socket
+(SO_REUSEADDR / SO_REUSEPORT) so it can run alongside other Alpaca servers.
+IPv6 (multicast ff12::a1:9aa3) is not implemented yet – add in F5 if clients need it.
 """
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ class DiscoveryResponder:
 
     def start(self) -> "DiscoveryResponder":
         self._thread.start()
-        log.info("discovery na UDP %s → AlpacaPort %s", self.port, self.alpaca_port)
+        log.info("discovery on UDP %s → AlpacaPort %s", self.port, self.alpaca_port)
         return self
 
     def _run(self) -> None:
@@ -47,12 +47,12 @@ class DiscoveryResponder:
                 if self._stop:
                     return
                 continue
-            # Alpaca: dotaz začíná "alpacadiscovery" + verze; odpovídáme na verzi 1
+            # Alpaca: the query starts with "alpacadiscovery" + version; we answer version 1
             if data[:len(QUERY)] == QUERY:
                 try:
                     self.sock.sendto(self.reply, addr)
                 except OSError as e:
-                    log.warning("odpověď discovery na %s selhala: %s", addr, e)
+                    log.warning("discovery reply to %s failed: %s", addr, e)
 
     def close(self) -> None:
         self._stop = True

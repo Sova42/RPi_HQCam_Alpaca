@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""F1: test starého snímku a abortu. JSON na stdout.
+"""F1: stale frame and abort test. JSON to stdout.
 
-stale: senzor běží průběžně, ovládání se mění přes set_controls(); pro každý
-  přechod se zaznamenají všechny přijaté snímky, dokud metadata neodpovídají.
-  Ukazuje, kolik "starých" snímků přijde a zda je pozná metadata.
-abort: řízený start dlouhé expozice, po --abort-after s stop(); měří dobu
-  stop(), a hned potom krátkou expozici (zda kamera ihned funguje a zda
-  nepřijde zbytek přerušeného snímku).
+stale: the sensor runs continuously, controls are changed via set_controls(); for each
+  transition all received frames are recorded until the metadata match.
+  Shows how many "stale" frames arrive and whether the metadata reveal them.
+abort: controlled start of a long exposure, stop() after --abort-after s; measures the duration
+  of stop(), and right after that a short exposure (whether the camera works immediately and whether
+  the rest of the interrupted frame arrives).
 
   f1_stale_abort.py [--long-us 5000000] [--abort-long-us 60000000] [--abort-after 5]
 """
@@ -81,7 +81,7 @@ def abort_test(cam, long_us, after_s):
     got = {}
 
     def waiter():
-        # capture_request blokuje; po stop() má skončit (výjimkou nebo návratem)
+        # capture_request blocks; after stop() it should end (by exception or return)
         try:
             f, _ = grab(cam, t0, stride)
             got["frame"] = f
@@ -98,7 +98,7 @@ def abort_test(cam, long_us, after_s):
     th.join(timeout=10)
     out = {"long_us": long_us, "abort_after_s": after_s, "stop_duration_s": round(stop_s, 3),
            "waiter_alive_after_stop": th.is_alive(), "waiter": got}
-    # ihned další krátká expozice
+    # immediately another short exposure
     t1 = time.monotonic()
     cam.configure(config(cam, 1000000, 1.0))
     stride = cam.stream_map["raw"].configuration.stride

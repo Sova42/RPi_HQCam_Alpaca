@@ -1,8 +1,8 @@
-"""Minimální systemd notify (READY / WATCHDOG / STOPPING / STATUS) bez externích závislostí.
+"""Minimal systemd notify (READY / WATCHDOG / STOPPING / STATUS) without external dependencies.
 
-Mimo systemd (není ``NOTIFY_SOCKET``) je vše bez účinku. Watchdog posílá ``WATCHDOG=1``
-jen tehdy, když ``healthy()`` vrátí True – zaseknutý server pak systemd restartuje
-(``WatchdogSec`` v ``system/rpihq-alpaca.service``).
+Outside systemd (no ``NOTIFY_SOCKET``) everything is a no-op. The watchdog sends ``WATCHDOG=1``
+only when ``healthy()`` returns True – a hung server is then restarted by systemd
+(``WatchdogSec`` in ``system/rpihq-alpaca.service``).
 """
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ def notify(msg: str) -> bool:
             s.sendall(msg.encode())
         return True
     except OSError as e:
-        log.debug("sd_notify selhal: %s", e)
+        log.debug("sd_notify failed: %s", e)
         return False
 
 
@@ -54,8 +54,8 @@ class Watchdog(threading.Thread):
             try:
                 ok, why = self.healthy()
             except Exception as e:  # noqa: BLE001
-                ok, why = False, f"kontrola selhala: {e}"
+                ok, why = False, f"check failed: {e}"
             if ok:
                 notify("WATCHDOG=1")
             else:
-                log.error("watchdog: server není v pořádku (%s) – WATCHDOG se neposílá", why)
+                log.error("watchdog: server is not healthy (%s) – WATCHDOG not sent", why)

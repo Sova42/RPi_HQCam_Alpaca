@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""F5: čas serveru vs. hodiny tohoto PC a ověření LastExposureStartTime. JSON na stdout.
+"""F5: server time vs. the clock of this PC and verification of LastExposureStartTime. JSON to stdout.
 
-1. Odchylka hodin: N× GET /api/rpihq/time, vzorek s nejmenším RTT,
-   odchylka = střed intervalu PC − čas serveru (nejistota ±RTT/2).
-2. ``--set``: pošle odchylku serveru jako korekci (použije se jen bez NTP).
-3. Expozice: čas PC při odeslání StartExposure vs. LastExposureStartTime ze serveru
-   (už s korekcí) – rozdíl = režie řízeného startu (F1: 0,2–0,8 s) + chyba hodin.
-   Konec expozice (start + LastExposureDuration) nesmí být později než okamžik,
-   kdy PC uvidí ImageReady.
+1. Clock offset: N× GET /api/rpihq/time, the sample with the smallest RTT,
+   offset = midpoint of the PC interval − server time (uncertainty ±RTT/2).
+2. ``--set``: sends the offset to the server as a correction (applied only without NTP).
+3. Exposure: PC time when sending StartExposure vs. LastExposureStartTime from the server
+   (already corrected) – difference = controlled-start overhead (F1: 0.2–0.8 s) + clock error.
+   The end of the exposure (start + LastExposureDuration) must not be later than the moment
+   the PC sees ImageReady.
 
   f5_time.py --host Pi4-HQCam.local [--samples 20] [--set] [--exp 1.0 --repeat 3]
 """
@@ -26,7 +26,7 @@ def main():
     ap.add_argument("--host", default="Pi4-HQCam.local")
     ap.add_argument("--port", type=int, default=11111)
     ap.add_argument("--samples", type=int, default=20)
-    ap.add_argument("--set", action="store_true", help="nastavit korekci na serveru")
+    ap.add_argument("--set", action="store_true", help="set the correction on the server")
     ap.add_argument("--exp", type=float, default=1.0)
     ap.add_argument("--repeat", type=int, default=3)
     a = ap.parse_args()

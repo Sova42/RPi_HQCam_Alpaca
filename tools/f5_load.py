@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""F5: zátěžová sekvence přes síť + sledování napájení a teplot. JSON na stdout, průběh JSONL.
+"""F5: load sequence over the network + power and temperature monitoring. JSON to stdout, progress as JSONL.
 
-Opakuje: StartExposure → ImageReady → ImageArray přes ImageBytes (plný snímek), po
-každém snímku /api/rpihq/diagnostics (vcgencmd get_throttled, teplota CPU a senzoru,
-RSS, CMA). Cíl F5: RPi 4 napájené přes USB-C gadget 60 min bez podpětí.
+Repeats: StartExposure → ImageReady → ImageArray over ImageBytes (full frame), after
+each frame /api/rpihq/diagnostics (vcgencmd get_throttled, CPU and sensor temperature,
+RSS, CMA). F5 goal: RPi 4 powered over the USB-C gadget for 60 min without under-voltage.
 
   f5_load.py --host Pi4-HQCam.local --minutes 60 [--exp 1.0] [--log out/f5_load.jsonl]
 """
@@ -44,7 +44,7 @@ def main():
             raise RuntimeError(d["ErrorMessage"])
 
     put("connected", Connected="true")
-    # Plný snímek výslovně – předchozí klient (ConformU) po sobě nechává výřez 1×1.
+    # Full frame explicitly – a previous client (ConformU) leaves a 1×1 crop behind.
     put("readoutmode", ReadoutMode=0)
     put("binx", BinX=1)
     put("biny", BinY=1)

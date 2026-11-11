@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Start serveru: konfigurace → CameraWorker → Alpaca HTTP + Discovery.
+"""Server start: configuration → CameraWorker → Alpaca HTTP + Discovery.
 
-  python -m server.app [--config cesta] [--backend sim|picam2] [--port 11111] [--connect]
+  python -m server.app [--config path] [--backend sim|picam2] [--port 11111] [--connect]
 
-``--backend sim`` spustí server bez kamery (vývoj, ConformU proti simulátoru).
+``--backend sim`` starts the server without a camera (development, ConformU against the simulator).
 """
 from __future__ import annotations
 
@@ -26,17 +26,17 @@ from .alpaca.http import create_app
 from .discovery import DiscoveryResponder
 from . import sdnotify
 
-EXIT_RESTART = 75     # systemd: RestartForceExitStatus=75 → restart (např. po změně profilu)
+EXIT_RESTART = 75     # systemd: RestartForceExitStatus=75 → restart (e.g. after a profile change)
 
 VERSION = "0.3.0"
 log = logging.getLogger("rpihq")
 
 
 class ThreadingWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
-    """Každý požadavek ve vlastním vlákně – stahování snímku neblokuje dotazy na stav.
+    """Each request in its own thread – downloading a frame does not block state queries.
 
-    Počet souběžně obsluhovaných požadavků je omezen (``max_concurrent``); další čekají
-    ve frontě spojení jádra – zahlcení klienty nevyčerpá paměť ani vlákna desky.
+    The number of concurrently served requests is limited (``max_concurrent``); others wait
+    in the kernel connection queue – flooding by clients does not exhaust the board's memory or threads.
     """
     daemon_threads = True
     allow_reuse_address = True
@@ -73,10 +73,10 @@ class ThreadingWSGIServer(socketserver.ThreadingMixIn, WSGIServer):
 
 
 class CloseServerHandler(ServerHandler):
-    """wsgiref zavírá spojení po každé odpovědi; řekne to klientovi hlavičkou.
+    """wsgiref closes the connection after each response; tell the client so with a header.
 
-    Bez ``Connection: close`` si klient (.NET HttpClient v ConformU / NINA) spojení
-    ponechá v poolu a další požadavek pošle do zavřeného socketu.
+    Without ``Connection: close`` the client (.NET HttpClient in ConformU / NINA) keeps the
+    connection in its pool and sends the next request into a closed socket.
     """
 
     def cleanup_headers(self):
@@ -89,7 +89,7 @@ class QuietHandler(WSGIRequestHandler):
         log.debug("%s %s", self.address_string(), fmt % args)
 
     def handle(self):
-        # kopie WSGIRequestHandler.handle s vlastním ServerHandlerem
+        # copy of WSGIRequestHandler.handle with our own ServerHandler
         self.raw_requestline = self.rfile.readline(65537)
         if len(self.raw_requestline) > 65536:
             self.requestline = self.request_version = self.command = ""
@@ -104,7 +104,7 @@ class QuietHandler(WSGIRequestHandler):
 
 
 def user_limits_from(cfg: config_mod.Config) -> dict:
-    """Uživatelský limit expozice z webu → LimitSet pro každý ověřený režim (zúžení, nikdy rozšíření)."""
+    """User exposure limit from the web → LimitSet for each verified mode (narrowing, never widening)."""
     limits = dict(cfg.user_limits)
     if cfg.max_exposure_s > 0:
         from camera.limits import LimitSet, Range
@@ -124,7 +124,7 @@ def build(cfg: config_mod.Config):
     opts = dict(cfg.backend_options)
     if cfg.backend == "sim":
         opts.setdefault("include_probed", cfg.allow_unverified)
-        # simulátor nemá packed/buffer/náhled – volby profilu pro Picamera2 vynechat
+        # the simulator has no packed/buffer/preview – skip the Picamera2 profile options
         opts = {k: v for k, v in opts.items() if k not in ("packed", "buffer_count", "preview_size")}
     worker = CameraWorker(BackendSpec(target, opts), user_limits=user_limits_from(cfg),
                           allow_unverified=cfg.allow_unverified,
@@ -141,18 +141,18 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--config")
     ap.add_argument("--backend", choices=["sim", "picam2"])
-    ap.add_argument("--profile", help="pi4 | zero2 | zero | auto (výchozí podle desky)")
+    ap.add_argument("--profile", help="pi4 | zero2 | zero | auto (default by board)")
     ap.add_argument("--port", type=int)
     ap.add_argument("--no-discovery", action="store_true")
-    ap.add_argument("--connect", action="store_true", help="připojit kameru hned po startu")
+    ap.add_argument("--connect", action="store_true", help="connect the camera right after start")
     ap.add_argument("--log-level", default="INFO")
     ap.add_argument("--set-password-stdin", action="store_true",
-                    help="nastavit heslo webového nastavení (heslo na stdin) a skončit")
+                    help="set the web settings password (password on stdin) and exit")
     a = ap.parse_args(argv)
     if a.set_password_stdin:
         path = config_mod.overlay_path_for(config_mod.find_config(a.config))
         settings_mod.set_password(path, sys.stdin.readline().rstrip("\n"))
-        print(f"heslo uloženo do {path}")
+        print(f"password saved to {path}")
         return 0
     logging.basicConfig(level=a.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -167,13 +167,13 @@ def main(argv=None):
 
     httpd = make_server(cfg.bind, cfg.port, app, server_class=ThreadingWSGIServer, handler_class=QuietHandler)
     disc = DiscoveryResponder(cfg.port).start() if cfg.discovery else None
-    log.info("rpihq-alpaca %s: http://%s:%s/ backend=%s profil=%s (%s) uuid=%s config=%s", VERSION,
+    log.info("rpihq-alpaca %s: http://%s:%s/ backend=%s profile=%s (%s) uuid=%s config=%s", VERSION,
              cfg.bind or "0.0.0.0", cfg.port, cfg.backend, cfg.profile, cfg.board_model or "?",
              cfg.unique_id, cfg.path)
     if a.connect:
         threading.Thread(target=worker.connect, kwargs={"wait": False}, daemon=True).start()
     elif cfg.keep_open:
-        threading.Thread(target=worker.prewarm, daemon=True).start()   # kamera předem otevřená v záloze
+        threading.Thread(target=worker.prewarm, daemon=True).start()   # camera opened in advance in standby
 
     stop = threading.Event()
 
@@ -181,7 +181,7 @@ def main(argv=None):
         stop.set()
         threading.Thread(target=httpd.shutdown, daemon=True).start()
 
-    # rpi.apply_profile: po odeslání odpovědi ukončit server s kódem 75 (systemd restartuje)
+    # rpi.apply_profile: after sending the response exit the server with code 75 (systemd restarts it)
     device.request_restart = lambda why: (setattr(device, "restart_requested", why),
                                           threading.Timer(0.5, httpd.shutdown).start())
 
@@ -193,14 +193,14 @@ def main(argv=None):
         def healthy():
             age = time.monotonic() - httpd.heartbeat
             if age > interval * 0.8 and not httpd.all_busy():
-                return False, f"HTTP smyčka neodpovídá {age:.0f} s"
+                return False, f"HTTP loop not responding for {age:.0f} s"
             t = worker._thread
             if worker.snapshot().connected and (t is None or not t.is_alive()):
-                return False, "supervisor kamery neběží"
+                return False, "camera supervisor is not running"
             return True, ""
         wd = sdnotify.Watchdog(healthy, interval)
         wd.start()
-    sdnotify.notify(f"READY=1\nSTATUS=port {cfg.port}, profil {cfg.profile}")
+    sdnotify.notify(f"READY=1\nSTATUS=port {cfg.port}, profile {cfg.profile}")
     try:
         httpd.serve_forever(poll_interval=0.5)
     finally:
@@ -211,9 +211,9 @@ def main(argv=None):
             disc.close()
         worker.shutdown()
         httpd.server_close()
-        log.info("ukončeno")
+        log.info("stopped")
     if device.restart_requested:
-        log.info("restart vyžádán (%s) – kód %s", device.restart_requested, EXIT_RESTART)
+        log.info("restart requested (%s) – code %s", device.restart_requested, EXIT_RESTART)
         return EXIT_RESTART
     return 0
 

@@ -1,8 +1,8 @@
-"""Diagnostika desky: podpětí/throttling, teploty CPU a senzoru, paměť, síť, verze, čas.
+"""Board diagnostics: under-voltage/throttling, CPU and sensor temperatures, memory, network, versions, time.
 
-Vše jen pro čtení a bez root. ``vcgencmd get_throttled`` – bity (Raspberry Pi):
-0 podpětí teď, 1 omezení frekvence teď, 2 throttling teď, 3 soft limit teploty teď,
-16–19 totéž „od startu“.
+All read-only and without root. ``vcgencmd get_throttled`` – bits (Raspberry Pi):
+0 under-voltage now, 1 frequency capped now, 2 throttled now, 3 soft temperature limit now,
+16–19 the same "since boot".
 """
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def rss_kb(pid: int | None) -> int | None:
 
 
 def interfaces() -> dict:
-    """IPv4 adresy rozhraní (ip -j addr)."""
+    """IPv4 addresses of interfaces (ip -j addr)."""
     import json
     out = _run(["ip", "-j", "-4", "addr"])
     res = {}

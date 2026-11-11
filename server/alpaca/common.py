@@ -1,9 +1,9 @@
-"""Společná Alpaca vrstva: chyby, transakční ID, parametry požadavků, odpovědi.
+"""Common Alpaca layer: errors, transaction IDs, request parameters, responses.
 
-Pravidla Alpaca Device API v1 (stejně jako AlpycaDevice):
-* jména parametrů v query (GET) jsou bez ohledu na velikost písmen, ve formuláři (PUT) přesně,
-* ``ClientID`` a ``ClientTransactionID`` musí být uint32, jinak HTTP 400,
-* chyba zařízení = HTTP 200 s ``ErrorNumber`` / ``ErrorMessage``; chyba protokolu = HTTP 400 s textem.
+Alpaca Device API v1 rules (same as AlpycaDevice):
+* parameter names in the query (GET) are case-insensitive, in the form (PUT) exact,
+* ``ClientID`` and ``ClientTransactionID`` must be uint32, otherwise HTTP 400,
+* device error = HTTP 200 with ``ErrorNumber`` / ``ErrorMessage``; protocol error = HTTP 400 with text.
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import threading
 
 import falcon
 
-# ASCOM chybové kódy
+# ASCOM error codes
 NOT_IMPLEMENTED = 0x400
 INVALID_VALUE = 0x401
 VALUE_NOT_SET = 0x402
@@ -26,7 +26,7 @@ UINT32_MAX = 0xFFFFFFFF
 
 
 class AlpacaError(Exception):
-    """Chyba zařízení vracená v těle odpovědi (HTTP 200)."""
+    """Device error returned in the response body (HTTP 200)."""
 
     def __init__(self, number: int, message: str):
         super().__init__(message)
@@ -36,7 +36,7 @@ class AlpacaError(Exception):
 
 class NotImplementedAlpaca(AlpacaError):
     def __init__(self, what: str):
-        super().__init__(NOT_IMPLEMENTED, f"{what} není implementováno")
+        super().__init__(NOT_IMPLEMENTED, f"{what} is not implemented")
 
 
 class InvalidValue(AlpacaError):
@@ -50,7 +50,7 @@ class ValueNotSet(AlpacaError):
 
 
 class NotConnected(AlpacaError):
-    def __init__(self, message: str = "zařízení není připojeno"):
+    def __init__(self, message: str = "device is not connected"):
         super().__init__(NOT_CONNECTED, message)
 
 
@@ -61,7 +61,7 @@ class InvalidOperation(AlpacaError):
 
 class ActionNotImplemented(AlpacaError):
     def __init__(self, action: str):
-        super().__init__(ACTION_NOT_IMPLEMENTED, f"akce {action!r} není podporována")
+        super().__init__(ACTION_NOT_IMPLEMENTED, f"action {action!r} is not supported")
 
 
 class DriverError(AlpacaError):
@@ -70,7 +70,7 @@ class DriverError(AlpacaError):
 
 
 class BadRequest(Exception):
-    """Chyba protokolu → HTTP 400 s textovým tělem."""
+    """Protocol error → HTTP 400 with a text body."""
 
 
 _stid = itertools.count(1)
@@ -83,7 +83,7 @@ def next_server_transaction_id() -> int:
 
 
 class Params:
-    """Parametry požadavku; GET bez ohledu na velikost písmen jmen, PUT přesně."""
+    """Request parameters; GET with case-insensitive names, PUT exact."""
 
     def __init__(self, values: dict[str, str], case_sensitive: bool):
         self.case_sensitive = case_sensitive
@@ -101,7 +101,7 @@ class Params:
                 media = req.get_media(default_when_empty={})
                 vals = {k: (v[-1] if isinstance(v, list) else v) for k, v in (media or {}).items()}
             elif req.content_length:
-                raise BadRequest(f"PUT očekává application/x-www-form-urlencoded, ne {ctype!r}")
+                raise BadRequest(f"PUT expects application/x-www-form-urlencoded, not {ctype!r}")
             return cls(vals, True)
         return cls({k: (v[-1] if isinstance(v, list) else v) for k, v in req.params.items()}, False)
 
@@ -111,7 +111,7 @@ class Params:
     def require(self, name: str) -> str:
         v = self.raw(name)
         if v is None:
-            raise BadRequest(f"chybí parametr {name}")
+            raise BadRequest(f"missing parameter {name}")
         return v
 
     def int(self, name: str) -> int:
@@ -119,16 +119,16 @@ class Params:
         try:
             return int(v.strip())
         except ValueError:
-            raise BadRequest(f"parametr {name}={v!r} není celé číslo") from None
+            raise BadRequest(f"parameter {name}={v!r} is not an integer") from None
 
     def float(self, name: str) -> float:
         v = self.require(name)
         try:
             f = float(v.strip())
         except ValueError:
-            raise BadRequest(f"parametr {name}={v!r} není číslo") from None
+            raise BadRequest(f"parameter {name}={v!r} is not a number") from None
         if f != f or f in (float("inf"), float("-inf")):
-            raise BadRequest(f"parametr {name}={v!r} není konečné číslo")
+            raise BadRequest(f"parameter {name}={v!r} is not a finite number")
         return f
 
     def bool(self, name: str) -> bool:
@@ -137,13 +137,13 @@ class Params:
             return True
         if v == "false":
             return False
-        raise BadRequest(f"parametr {name}={v!r} není true/false")
+        raise BadRequest(f"parameter {name}={v!r} is not true/false")
 
     def str(self, name: str) -> str:
         return self.require(name)
 
     def transaction(self) -> tuple[int, int]:
-        """(ClientID, ClientTransactionID); chybějící = 0, neplatné → BadRequest."""
+        """(ClientID, ClientTransactionID); missing = 0, invalid → BadRequest."""
         out = []
         for name in ("ClientID", "ClientTransactionID"):
             v = self.raw(name)
@@ -153,9 +153,9 @@ class Params:
             try:
                 n = int(v)
             except ValueError:
-                raise BadRequest(f"{name}={v!r} není uint32") from None
+                raise BadRequest(f"{name}={v!r} is not uint32") from None
             if not 0 <= n <= UINT32_MAX:
-                raise BadRequest(f"{name}={v!r} je mimo rozsah uint32")
+                raise BadRequest(f"{name}={v!r} is out of uint32 range")
             out.append(n)
         return out[0], out[1]
 

@@ -1,25 +1,25 @@
-"""Alpaca ImageBytes – binární přenos ImageArray (``Accept: application/imagebytes``).
+"""Alpaca ImageBytes – binary ImageArray transfer (``Accept: application/imagebytes``).
 
-Hlavička metadat verze 1: 11 × Int32 little-endian (44 B)::
+Metadata header version 1: 11 × Int32 little-endian (44 B)::
 
     0 MetadataVersion = 1        6 TransmissionElementType (UInt16 = 8)
     1 ErrorNumber                7 Rank = 2
-    2 ClientTransactionID        8 Dimension1 = šířka (NumX)
-    3 ServerTransactionID        9 Dimension2 = výška (NumY)
+    2 ClientTransactionID        8 Dimension1 = width (NumX)
+    3 ServerTransactionID        9 Dimension2 = height (NumY)
     4 DataStart = 44            10 Dimension3 = 0
     5 ImageElementType (Int32 = 2)
 
-Data: pořadí os X-major jako u JSON ``Value[x][y]`` – nejrychleji se mění y,
-tj. bajty ``pixels.T`` v pořadí C. Logicky Int32 (ImageArray), přenosově UInt16
-(hodnoty 0–4095 se vejdou), little-endian. Serializuje se po blocích sloupců,
-takže nevzniká celá transponovaná kopie snímku.
+Data: X-major axis order as in JSON ``Value[x][y]`` – y changes fastest,
+i.e. the bytes of ``pixels.T`` in C order. Logically Int32 (ImageArray), UInt16 on the wire
+(values 0–4095 fit), little-endian. Serialized in column blocks,
+so no full transposed copy of the frame is created.
 
-Chyby (např. žádný snímek) server vrací jako **JSON** i klientovi s ``Accept:
-application/imagebytes``: klient ASCOM.Alpaca v ConformU 4.5.3 binární chybovou
-odpověď nepřečetl (s typy 0 hlásil „ImageArrayElementType is 0“, s vyplněnými typy
-ji parsoval jako obraz), kdežto JSON chybu zpracuje správně a každý klient ImageBytes
-musí JSON umět (záložní cesta u serverů bez ImageBytes). ``error_response`` zůstává
-pro úplnost formátu a testy.
+Errors (e.g. no image) are returned by the server as **JSON** even to a client with ``Accept:
+application/imagebytes``: the ASCOM.Alpaca client in ConformU 4.5.3 did not read a binary error
+response (with types 0 it reported "ImageArrayElementType is 0", with filled-in types
+it parsed it as an image), whereas it handles a JSON error correctly, and every ImageBytes client
+must handle JSON (fallback path for servers without ImageBytes). ``error_response`` remains
+for completeness of the format and for tests.
 """
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ _HEADER = struct.Struct("<iiIIiiiiiii")
 
 
 def accepts_imagebytes(accept: str | None) -> bool:
-    """Klient přijímá ImageBytes? (hlavička Accept může obsahovat více typů a parametry)."""
+    """Does the client accept ImageBytes? (the Accept header may contain several types and parameters)."""
     if not accept:
         return False
     return any(part.split(";")[0].strip().lower() == MIME for part in accept.split(","))
@@ -61,9 +61,9 @@ def parse_header(data: bytes) -> dict:
 
 def image_response(pixels: np.ndarray, client_tid: int, server_tid: int,
                    block_bytes: int = 1 << 20) -> tuple[int, Iterator[bytes]]:
-    """(Content-Length, generátor) pro uint16 snímek (výška, šířka)."""
+    """(Content-Length, generator) for a uint16 frame (height, width)."""
     if pixels.ndim != 2 or pixels.dtype != np.uint16:
-        raise ValueError("očekávám 2D uint16")
+        raise ValueError("expected 2D uint16")
     h, w = pixels.shape
     head = header(0, client_tid, server_tid, ELEMENT_INT32, ELEMENT_UINT16, 2, w, h)
     ncols = max(1, block_bytes // (2 * h))
@@ -71,20 +71,20 @@ def image_response(pixels: np.ndarray, client_tid: int, server_tid: int,
     def gen():
         yield head
         for x0 in range(0, w, ncols):
-            block = pixels[:, x0:x0 + ncols].T          # (n, h) – sloupce
+            block = pixels[:, x0:x0 + ncols].T          # (n, h) – columns
             yield np.ascontiguousarray(block, dtype="<u2").tobytes()
 
     return HEADER_SIZE + 2 * w * h, gen()
 
 
 def error_response(error_number: int, message: str, client_tid: int, server_tid: int) -> bytes:
-    """Binární chybová odpověď dle formátu (server ji nepoužívá – chyby jdou jako JSON)."""
+    """Binary error response per the format (not used by the server – errors go out as JSON)."""
     return header(error_number, client_tid, server_tid, ELEMENT_UNKNOWN, ELEMENT_UNKNOWN, 0, 0, 0) + \
         message.encode("utf-8")
 
 
 def decode(data: bytes) -> tuple[dict, np.ndarray | str]:
-    """Pro testy a referenčního klienta: (hlavička, pixely (výška, šířka) nebo text chyby)."""
+    """For tests and the reference client: (header, pixels (height, width) or error text)."""
     hd = parse_header(data)
     body = data[hd["DataStart"]:]
     if hd["ErrorNumber"]:

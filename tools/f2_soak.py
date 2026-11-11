@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""F2: zátěžový test CameraWorker – N expozic po sobě. JSON na stdout.
+"""F2: CameraWorker soak test – N exposures in a row. JSON to stdout.
 
-Ověřuje, že nedochází k úniku paměti (RSS rodiče i kamerového procesu, soubory
-v /dev/shm) ani k záměně snímků: každá expozice má jinou kombinaci expozice /
-gainu / ROI a přijatý FrameRecord musí odpovídat svému požadavku (frame_id,
-požadované i skutečné hodnoty z metadat, tvar, rostoucí SensorTimestamp a čas).
-U simulátoru se navíc porovnávají pixely bit po bitu s očekávaným obrazem.
+Verifies that there is no memory leak (RSS of the parent and the camera process, files
+in /dev/shm) and no frame mix-up: each exposure has a different combination of exposure /
+gain / ROI and the received FrameRecord must match its request (frame_id,
+requested and actual values from metadata, shape, increasing SensorTimestamp and time).
+With the simulator the pixels are additionally compared bit for bit with the expected image.
 
   f2_soak.py --backend picam2|sim [--count 1000] [--exp-us 1000,2000,5000]
              [--gain 1,2,4] [--roi full|x,y,w,h;...] [--abort-every 0]
@@ -67,9 +67,9 @@ def main():
     ap.add_argument("--gain", default="1,2,4")
     ap.add_argument("--roi", default="full;0,0,1024,768;1001,1503,640,480")
     ap.add_argument("--mode", default="4056x3040_12bit")
-    ap.add_argument("--abort-every", type=int, default=0, help="každá N-tá expozice se přeruší (0 = nikdy)")
+    ap.add_argument("--abort-every", type=int, default=0, help="every N-th exposure is aborted (0 = never)")
     ap.add_argument("--abort-exp-us", type=int, default=5_000_000)
-    ap.add_argument("--kw", default="{}", help="JSON parametry backendu")
+    ap.add_argument("--kw", default="{}", help="backend parameters as JSON")
     ap.add_argument("--log", default="out/f2_soak.jsonl")
     ap.add_argument("--timeout", type=float, default=60.0)
     a = ap.parse_args()
@@ -110,7 +110,7 @@ def main():
                     rec_line["aborted"] = fid
                     s = w.snapshot()
                     if s.image_ready or s.state != State.IDLE:
-                        mismatches.append({"i": i, "why": "stav po abortu", "state": s.state.value})
+                        mismatches.append({"i": i, "why": "state after abort", "state": s.state.value})
                 fid = w.start_exposure(exp, gain, mode_id=mode.id, roi=roi)
                 rec = w.wait_frame(fid, a.timeout + exp / 1e6)
                 dt = time.monotonic() - t0

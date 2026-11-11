@@ -1,5 +1,5 @@
 [Unit]
-Description=rpihq-alpaca: kontrola WiFi a nouzový hotspot
+Description=rpihq-alpaca: WiFi check and fallback hotspot
 
 [Timer]
 OnBootSec=60

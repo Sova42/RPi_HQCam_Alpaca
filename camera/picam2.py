@@ -1,15 +1,15 @@
-"""Backend nad Picamera2 / libcamera (IMX477).
+"""Backend on top of Picamera2 / libcamera (IMX477).
 
-Postup jedné expozice (ověřený v F1):
-1. ``configure`` se všemi ovládacími prvky už v konfiguraci (AE/AWB vypnuto,
-   ExposureTime, AnalogueGain, FrameDurationLimits = expozice),
-2. ``start`` → senzor začíná první snímek s požadovanými parametry (řízený start),
-3. ``capture_request`` a kontrola metadat (ExposureTime ±max(60 µs, 1 %), gain);
-   neodpovídající snímek se zahodí (pojistka, v F1 se nestalo),
-4. dekódování RAW přímo z mapovaného bufferu do cílového pole (jedna kopie),
-5. ``stop`` (po přijetí snímku je rychlý; během expozice by blokoval do jejího konce).
+Procedure for one exposure (verified in F1):
+1. ``configure`` with all controls already in the configuration (AE/AWB off,
+   ExposureTime, AnalogueGain, FrameDurationLimits = exposure),
+2. ``start`` → the sensor begins the first frame with the requested parameters (controlled start),
+3. ``capture_request`` and a metadata check (ExposureTime ±max(60 µs, 1 %), gain);
+   a non-matching frame is discarded (safeguard, did not happen in F1),
+4. RAW decoding directly from the mapped buffer into the target array (one copy),
+5. ``stop`` (fast once the frame is received; during an exposure it would block until its end).
 
-Orientace identity → BGGR (F1), RAW bez posunu bitů.
+Orientation identity → BGGR (F1), RAW without a bit shift.
 """
 from __future__ import annotations
 
@@ -51,13 +51,13 @@ class Picamera2Backend(CameraBackend):
         props = self.cam.camera_properties
         model = props.get("Model", "")
         if self.sensor_all.sensor not in model:
-            raise BackendError(f"kamera {model!r} neodpovídá deskriptoru {self.sensor_all.sensor!r}")
+            raise BackendError(f"camera {model!r} does not match descriptor {self.sensor_all.sensor!r}")
         available = {(m["size"][0], m["size"][1], m["bit_depth"]) for m in self.cam.sensor_modes}
         sensor = self.sensor_all.filtered(self.include_probed)
         modes = tuple(m for m in sensor.modes if (m.width, m.height, m.bit_depth) in available)
         if not modes:
-            raise BackendError("žádný z popsaných režimů kamera nenabízí")
-        self.sensor = dataclasses.replace(sensor, modes=modes)   # zachová i gain_model
+            raise BackendError("the camera offers none of the described modes")
+        self.sensor = dataclasses.replace(sensor, modes=modes)   # keeps gain_model as well
         import picamera2
         versions = {"picamera2": getattr(picamera2, "__version__", None) or _pkg_version("picamera2"),
                     "libcamera": getattr(libcamera, "__version__", None) or _dpkg_version("libcamera0.*"),
@@ -66,11 +66,11 @@ class Picamera2Backend(CameraBackend):
                           versions=versions, has_temperature=True, temperature_c=self._warmup())
 
     def _warmup(self) -> float | None:
-        """Zahřívací snímek 1 ms po otevření kamery – povinný.
+        """Warm-up frame of 1 ms after opening the camera – mandatory.
 
-        F3: úplně první snímek po otevření (před prvním ``configure``) má gain oříznutý
-        na 16,0 (výchozí limity libcamera); po prvním configure platí plný rozsah do 22,26.
-        Zároveň dává SensorTemperature pro ASCOM CCDTemperature před první expozicí.
+        F3: the very first frame after opening (before the first ``configure``) has its gain clipped
+        to 16.0 (libcamera default limits); after the first configure the full range up to 22.26 applies.
+        It also provides SensorTemperature for ASCOM CCDTemperature before the first exposure.
         """
         mode = self.sensor.mode(self.sensor.default_mode_id) if any(
             m.id == self.sensor.default_mode_id for m in self.sensor.modes) else self.sensor.modes[0]
@@ -115,7 +115,7 @@ class Picamera2Backend(CameraBackend):
         from picamera2 import MappedArray
 
         if self.cam is None:
-            raise BackendError("kamera není otevřená")
+            raise BackendError("camera is not open")
         mode = self.sensor.mode(req.mode_id)
         req.roi.validate(mode.width, mode.height)
         t0 = time.monotonic()
@@ -150,8 +150,8 @@ class Picamera2Backend(CameraBackend):
                     request.release()
             else:
                 raise StaleFrameError(
-                    f"{self.max_frames} snímků neodpovídalo požadavku {req.exposure_us} µs / gain {req.gain} "
-                    f"(očekáván {self.sensor.gain_model.quantize(req.gain):.4f}); poslední: "
+                    f"{self.max_frames} frames did not match the request {req.exposure_us} µs / gain {req.gain} "
+                    f"(expected {self.sensor.gain_model.quantize(req.gain):.4f}); last: "
                     f"{last_md.get('ExposureTime')} µs / gain {last_md.get('AnalogueGain')}")
         finally:
             self.cam.stop()
@@ -182,7 +182,7 @@ def _pkg_version(name: str):
 
 
 def _dpkg_version(pattern: str):
-    """Verze balíčku z dpkg (libcamera nemá __version__ v Python modulu)."""
+    """Package version from dpkg (libcamera has no __version__ in its Python module)."""
     import subprocess
     try:
         out = subprocess.run(["dpkg-query", "-W", "-f=${Package} ${Version}\\n", pattern],

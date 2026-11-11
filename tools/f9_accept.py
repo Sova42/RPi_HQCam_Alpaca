@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""F9: akceptační (kritické) testy expozice a obrazu přes Alpaca proti běžící službě. JSON na stdout.
+"""F9: acceptance (critical) tests of exposure and image over Alpaca against the running service. JSON to stdout.
 
-Jen přes síťové API (služba může běžet). Kontroluje:
-  A  řadu expozic v obou režimech: požadovaná × skutečná (metadata senzoru), LastExposureDuration,
-     LastExposureStartTime proti hodinám klienta, rozměr snímku, rozsah hodnot
-  B  přechody dlouhá → krátká → dlouhá a změnu gainu: snímek musí nést právě požadované parametry
-  C  všech N položek Gains: skutečný analogový gain = nabízený
-  D  výřez s lichým počátkem v obou režimech: rozměr a hlavička ImageBytes
-  E  abort dlouhé expozice: doba do Idle, žádný ImageReady, hned další expozice se správnými parametry
-  F  chybové stavy: expozice nad limit, výřez mimo senzor
+Only through the network API (the service may be running). Checks:
+  A  a series of exposures in both modes: requested × actual (sensor metadata), LastExposureDuration,
+     LastExposureStartTime against the client clock, frame size, value range
+  B  transitions long → short → long and gain changes: the frame must carry exactly the requested parameters
+  C  all N Gains items: actual analogue gain = offered
+  D  a crop with an odd origin in both modes: size and ImageBytes header
+  E  abort of a long exposure: time to Idle, no ImageReady, the next exposure right away with correct parameters
+  F  error states: exposure above the limit, crop outside the sensor
 
   f9_accept.py --host Pi4-HQCam.local [--long 60,200,600] [--skip A,C]
 """
@@ -73,13 +73,13 @@ class Cam:
         return x, y, nx, ny
 
     def expose(self, duration, timeout_extra=60):
-        """Vrací (pixely, hlavička, metadata, časy klienta)."""
+        """Returns (pixels, header, metadata, client timings)."""
         t_send = time.time()
         self.put("startexposure", Duration=duration, Light="true")
         t0 = time.monotonic()
         while not self.get("imageready"):
             if time.monotonic() - t0 > duration + timeout_extra:
-                raise RuntimeError(f"ImageReady nepřišlo do {duration + timeout_extra:.0f} s")
+                raise RuntimeError(f"ImageReady did not arrive within {duration + timeout_extra:.0f} s")
             time.sleep(0.02 if duration < 2 else 0.2)
         wall = time.monotonic() - t0
         _, data = self.raw("imagearray", accept=ib.MIME)
@@ -88,7 +88,7 @@ class Cam:
 
 
 def exp_ok(req_s, act_us):
-    """Shoda expozice: do 1 % nebo do 150 µs (kvantizace na řádky senzoru)."""
+    """Exposure match: within 1 % or within 150 µs (quantization to sensor lines)."""
     err = abs(act_us - req_s * 1e6)
     return err <= max(0.01 * req_s * 1e6, 150)
 
@@ -97,7 +97,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--host", default="Pi4-HQCam.local")
     ap.add_argument("--port", type=int, default=11111)
-    ap.add_argument("--long", default="60,200,600", help="dlouhé expozice režimu 0 [s]")
+    ap.add_argument("--long", default="60,200,600", help="long exposures of mode 0 [s]")
     ap.add_argument("--skip", default="")
     a = ap.parse_args()
     skip = set(filter(None, a.skip.split(",")))
@@ -119,11 +119,11 @@ def main():
         t = time.monotonic()
         try:
             out["tests"][test] = fn()
-        except Exception as e:  # noqa: BLE001 – test má doběhnout celý
-            fails.append(f"{test}: výjimka {e!r}")
+        except Exception as e:  # noqa: BLE001 – the test must run to completion
+            fails.append(f"{test}: exception {e!r}")
             out["tests"][test] = {"exception": repr(e)}
         out["tests"][test + "_s"] = round(time.monotonic() - t, 1)
-        print(f"{test} hotovo ({out['tests'][test + '_s']} s), chyb zatím {len(fails)}", file=sys.stderr, flush=True)
+        print(f"{test} done ({out['tests'][test + '_s']} s), failures so far {len(fails)}", file=sys.stderr, flush=True)
 
     cam.put("gain", Gain=0)
     maxadu = cam.get("maxadu")
@@ -141,15 +141,15 @@ def main():
              "shape": list(px.shape), "min": int(px.min()), "max": int(px.max()),
              "mean": round(float(px.mean()), 2), "sensor_c": m.get("sensor_temperature_c")}
         tag = f"mode {mode} {dur} s"
-        check(test, tag, exp_ok(dur, m["exposure_us"]), f"skutečná {m['exposure_us']} µs")
-        check(test, tag, abs(m["requested_exposure_us"] - dur * 1e6) < 1, f"požadavek v metadatech {m['requested_exposure_us']}")
+        check(test, tag, exp_ok(dur, m["exposure_us"]), f"actual {m['exposure_us']} µs")
+        check(test, tag, abs(m["requested_exposure_us"] - dur * 1e6) < 1, f"request in metadata {m['requested_exposure_us']}")
         check(test, tag, abs(led * 1e6 - m["exposure_us"]) < 1, f"LastExposureDuration {led}")
-        check(test, tag, list(px.shape) == [ny, nx], f"rozměr {px.shape}, čekáno {(ny, nx)}")
-        check(test, tag, (hd["Dimension1"], hd["Dimension2"]) == (nx, ny), f"hlavička {hd['Dimension1']}×{hd['Dimension2']}")
-        check(test, tag, m["roi"] == [x, y, nx, ny], f"roi v metadatech {m['roi']}")
-        check(test, tag, 0 <= r["min"] and r["max"] <= maxadu, f"rozsah {r['min']}–{r['max']}")
-        check(test, tag, 0 <= r["start_minus_send_s"] < 2.5, f"start − odeslání {r['start_minus_send_s']} s")
-        check(test, tag, tm["wall_s"] < dur + 5 + 0.02 * dur, f"doba do ImageReady {tm['wall_s']} s")
+        check(test, tag, list(px.shape) == [ny, nx], f"shape {px.shape}, expected {(ny, nx)}")
+        check(test, tag, (hd["Dimension1"], hd["Dimension2"]) == (nx, ny), f"header {hd['Dimension1']}×{hd['Dimension2']}")
+        check(test, tag, m["roi"] == [x, y, nx, ny], f"roi in metadata {m['roi']}")
+        check(test, tag, 0 <= r["min"] and r["max"] <= maxadu, f"range {r['min']}–{r['max']}")
+        check(test, tag, 0 <= r["start_minus_send_s"] < 2.5, f"start − send {r['start_minus_send_s']} s")
+        check(test, tag, tm["wall_s"] < dur + 5 + 0.02 * dur, f"time to ImageReady {tm['wall_s']} s")
         return r
 
     def test_a():
@@ -161,7 +161,7 @@ def main():
             for d in durs:
                 rows.append(one("A", mode, d))
         ids = [r["frame_id"] for r in rows]
-        check("A", "frame_id", all(b > a_ for a_, b in zip(ids, ids[1:])), f"nerostoucí {ids}")
+        check("A", "frame_id", all(b > a_ for a_, b in zip(ids, ids[1:])), f"not increasing {ids}")
         return rows
 
     def test_b():
@@ -186,7 +186,7 @@ def main():
             rows.append({"index": i, "offered": g, "actual": m["gain"], "readback": cam.get("gain"),
                          "mean": round(float(px.mean()), 2)})
             check("C", f"gain {i}", abs(m["gain"] / g - 1) < 0.01 and rows[-1]["readback"] == i,
-                  f"skutečný {m['gain']}, nabízený {g}, čtení {rows[-1]['readback']}")
+                  f"actual {m['gain']}, offered {g}, readback {rows[-1]['readback']}")
         cam.put("gain", Gain=0)
         return rows
 
@@ -213,9 +213,9 @@ def main():
             idle_s = round(time.monotonic() - t, 2)
             ready = cam.get("imageready")
             r = {"mode": mode, "state_during": st, "abort_to_idle_s": idle_s, "imageready_after_abort": ready}
-            check("E", f"mode {mode}", st == 2, f"stav během expozice {st}")
+            check("E", f"mode {mode}", st == 2, f"state during the exposure {st}")
             check("E", f"mode {mode}", idle_s < 15, f"abort → Idle {idle_s} s")
-            check("E", f"mode {mode}", ready is False, "ImageReady po abortu")
+            check("E", f"mode {mode}", ready is False, "ImageReady after abort")
             r["next"] = one("E", mode, 0.1)
             rows.append(r)
         return rows
@@ -225,17 +225,17 @@ def main():
         cam.frame(0)
         d = cam.call("startexposure", Duration=cam.get("exposuremax") + 1, Light="true")
         rows["over_max"] = d["ErrorNumber"]
-        check("F", "expozice nad limit", d["ErrorNumber"] == 0x401, hex(d["ErrorNumber"]))
+        check("F", "exposure above the limit", d["ErrorNumber"] == 0x401, hex(d["ErrorNumber"]))
         d = cam.call("startexposure", Duration=-1, Light="true")
         rows["negative"] = d["ErrorNumber"]
-        check("F", "záporná expozice", d["ErrorNumber"] == 0x401, hex(d["ErrorNumber"]))
+        check("F", "negative exposure", d["ErrorNumber"] == 0x401, hex(d["ErrorNumber"]))
         cam.call("numx", NumX=cam.get("cameraxsize") + 1)
         d = cam.call("startexposure", Duration=0.01, Light="true")
         rows["roi_out"] = d["ErrorNumber"]
-        check("F", "výřez mimo senzor", d["ErrorNumber"] != 0, hex(d["ErrorNumber"]))
+        check("F", "crop outside the sensor", d["ErrorNumber"] != 0, hex(d["ErrorNumber"]))
         cam.frame(0)
         rows["state_after"] = cam.get("camerastate")
-        check("F", "stav po chybách", rows["state_after"] == 0, str(rows["state_after"]))
+        check("F", "state after errors", rows["state_after"] == 0, str(rows["state_after"]))
         rows["after"] = one("F", 0, 0.01)
         return rows
 

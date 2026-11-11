@@ -1,15 +1,15 @@
-"""Čas UTC pro LastExposureStartTime: stav synchronizace a ruční korekce z klienta.
+"""UTC time for LastExposureStartTime: synchronization state and a manual correction from the client.
 
-RPi nemá RTC; v terénu (USB gadget, hotspot) nemusí být NTP. Pořadí zdrojů:
+The RPi has no RTC; in the field (USB gadget, hotspot) there may be no NTP. Source order:
 
-1. systémové NTP (systemd-timesyncd nebo chrony – zdrojem může být i klientské PC),
-   pokud je jádro synchronizováno (``NTPSynchronized=yes`` / chrony „Leap status Normal“),
-2. jinak **korekce z klienta**: klient (stránka /setup, ``tools/f5_time.py``) změří
-   odchylku svých hodin proti serveru přes HTTP s kompenzací RTT a pošle ji serveru;
-   server ji připočte k časům snímků. Systémové hodiny se nemění (nepotřebuje root).
+1. system NTP (systemd-timesyncd or chrony – the source may also be the client PC),
+   if the kernel is synchronized (``NTPSynchronized=yes`` / chrony "Leap status Normal"),
+2. otherwise a **correction from the client**: the client (the /setup page, ``tools/f5_time.py``) measures
+   the offset of its clock against the server over HTTP with RTT compensation and sends it to the server;
+   the server adds it to frame times. The system clock is not changed (no root needed).
 
-Korekce se nepoužije, když je systém synchronizován NTP (hodiny jsou pak správné);
-zůstává uložená a ve stavu je vidět.
+The correction is not applied when the system is NTP-synchronized (the clock is correct then);
+it stays stored and is visible in the status.
 """
 from __future__ import annotations
 
@@ -20,15 +20,15 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-MAX_OFFSET_S = 10 * 365 * 86400   # ochrana proti nesmyslům (RPi po startu může být i roky pozadu)
+MAX_OFFSET_S = 10 * 365 * 86400   # guard against nonsense (after boot the RPi may even be years behind)
 
 
 @dataclass(frozen=True)
 class ClockOffset:
-    offset_s: float           # hodiny klienta − hodiny serveru
-    rtt_s: float              # nejlepší naměřené RTT (nejistota ≈ rtt/2)
-    set_at_server: float      # time.time() serveru při nastavení
-    source: str               # kdo nastavil (např. "setup-page 10.42.0.1")
+    offset_s: float           # client clock − server clock
+    rtt_s: float              # best measured RTT (uncertainty ≈ rtt/2)
+    set_at_server: float      # server time.time() when set
+    source: str               # who set it (e.g. "setup-page 10.42.0.1")
 
 
 class TimeSync:
@@ -39,7 +39,7 @@ class TimeSync:
         self._cached: tuple[float, dict] | None = None
         self._run = runner or _run
 
-    # ---------------------------------------------- systémové NTP
+    # ---------------------------------------------- system NTP
 
     def system_status(self) -> dict:
         now = time.monotonic()
@@ -76,11 +76,11 @@ class TimeSync:
                         st["detail"][k.strip()] = v.strip()
         return st
 
-    # ---------------------------------------------- korekce z klienta
+    # ---------------------------------------------- correction from the client
 
     def set_offset(self, offset_s: float, rtt_s: float, source: str) -> ClockOffset:
         if not (abs(offset_s) <= MAX_OFFSET_S) or not (0 <= rtt_s < 60):
-            raise ValueError(f"nepřijatelná korekce {offset_s} s / RTT {rtt_s} s")
+            raise ValueError(f"unacceptable correction {offset_s} s / RTT {rtt_s} s")
         off = ClockOffset(float(offset_s), float(rtt_s), time.time(), source)
         with self._lock:
             self._offset = off
@@ -91,7 +91,7 @@ class TimeSync:
             self._offset = None
 
     def active_offset_s(self) -> float:
-        """Korekce, která se právě připočítává (0 při synchronizovaném NTP nebo bez korekce)."""
+        """The correction currently being added (0 with synchronized NTP or without a correction)."""
         with self._lock:
             off = self._offset
         if off is None or self.system_status()["synchronized"]:
