@@ -1,6 +1,6 @@
 # F9 – Akceptace: protokol
 
-10. 11. 2026 · ConformU proti nasazené službě bez chyb; **akceptační testy expozice a obrazu bez chyb** (po opravě nálezu: 4 stupně gainu končily chybou expozice); 8 h sekvence spuštěna přes noc
+10. 11. 2026 · ConformU proti nasazené službě bez chyb; **akceptační testy expozice a obrazu bez chyb** (po opravě nálezu: 4 stupně gainu končily chybou expozice); **8 h sekvence bez chyb** (11. 11.)
 
 Data: `docs/f9/`.
 
@@ -65,14 +65,30 @@ Data: `f9_accept_usb.json`. Kamera zakrytá (střední hodnota 256–257 ADU = �
 
 Napájení po celou dobu `throttled=0x0`. Dlouhé expozice mají maximum 4095 ADU (horké pixely), střední hodnota beze změny.
 
-## 8 h sekvence (RPi 4, USB, commit `8b8be46`)
+## 8 h sekvence (RPi 4, USB, commit `8b8be46`) – **bez chyb**
 
-Spuštěna 10. 11. 18:49 z Pi 400: `tools/f5_load.py --host 10.42.0.130 --minutes 480 --exp 10` (plný snímek, expozice 10 s, po každém snímku diagnostika). Data `f9_8h_usb.json(l)`. **Výsledek doplnit 11. 11.**
+10. 11. 18:49:04 – 11. 11. 02:49:08 z Pi 400: `tools/f5_load.py --host 10.42.0.130 --minutes 480 --exp 10` (plný snímek 4056×3040, expozice 10 s, stažení přes ImageBytes, po každém snímku diagnostika). Data `f9_8h_usb.json(l)`. Kamera zakrytá, RPi napájené z USB portu Pi 400.
+
+| Veličina | Výsledek |
+| --- | --- |
+| Snímky | **2566 za 8,0 h, 0 chyb**, návratový kód 0, chybový výstup prázdný |
+| Cyklus snímku | 11,12–11,30 s (medián 11,23 s) – žádné zadrhnutí |
+| Stažení plného snímku | 0,749–0,827 s, medián 0,767 s, 99. percentil 0,791 s (32,2 MB/s) |
+| Obraz | všechny snímky 4056×3040, střední hodnota 256,44–256,54 ADU (úroveň černé) |
+| Podpětí / omezení výkonu | `get_throttled` = 0x0 u všech snímků i po skončení |
+| Teplota CPU | 26,3–32,6 °C (začátek 30,2, konec 27,7) |
+| Teplota senzoru | 22 → 18 °C (ochlazování místnosti) |
+| Paměť serveru (RSS) | 72 288 → 72 460 kB (+172 kB; od čtvrtiny běhu beze změny) |
+| Paměť kamerového procesu (RSS) | 71 996 → 72 060 kB (+64 kB) |
+| CMA volná | 462 748 kB po celou dobu |
+| Služba | bez restartu (`NRestarts=0`), jediný kamerový proces po celou noc, v logu žádné varování ani chyba |
+
+Závěr: žádný pád, žádný únik paměti, žádné podpětí, stálá doba přenosu. Kritérium „8 h sekvence bez pádu a bez růstu paměti“ je pro RPi 4 přes USB splněno. Neověřeno tímto během: 8 h přes WiFi a deska Zero (odloženo).
 
 ## Zbývá
 
 - [x] Nasadit opravu gainu a zopakovat celý `f9_accept.py` – 0 chyb.
-- [ ] 8 h sekvence (RPi 4, USB) – běží přes noc, vyhodnotit.
+- [x] 8 h sekvence (RPi 4, USB) – 2566 snímků, 0 chyb, bez podpětí a bez růstu paměti.
 - [ ] ConformU z Windows; USB gadget na Windows.
 - [ ] Noční snímání s NINA.
 - [ ] Rozhodnutí: licence / zveřejnění, výchozí WiFi režim; označení v1.0.

@@ -1,0 +1,44 @@
+{
+ "args": {
+  "host": "10.42.0.130",
+  "port": 11111,
+  "minutes": 480.0,
+  "exp": 10.0,
+  "log": "docs/f9/f9_8h_usb.jsonl"
+ },
+ "frames": 2566,
+ "errors": [],
+ "throttle_flags_seen": [],
+ "imagebytes_mb_s": 32.2,
+ "cpu_temperature_c": {
+  "first": 30.18,
+  "last": 27.745,
+  "min": 26.284,
+  "max": 32.615
+ },
+ "sensor_temperature_c": {
+  "first": 22.0,
+  "last": 18.0,
+  "min": 18.0,
+  "max": 22.0
+ },
+ "rss_server_kb": {
+  "first": 72288,
+  "last": 72460,
+  "min": 72284,
+  "max": 72460
+ },
+ "rss_camera_kb": {
+  "first": 71996,
+  "last": 72060,
+  "min": 71996,
+  "max": 72060
+ },
+ "cma_free_kb": {
+  "first": 462748,
+  "last": 462748,
+  "min": 462748,
+  "max": 462748
+ },
+ "ok": true
+}

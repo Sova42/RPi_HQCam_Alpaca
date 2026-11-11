@@ -176,14 +176,14 @@ Celkem zhruba 45 člověkodnů pro jednoho vývojáře; jde o hrubý odhad s nej
 | RPi 4 | Ethernet | Windows | Plný (referenční) | Nespuštěno |
 | RPi 4 | WiFi klient | Windows | Plný | Částečně: Linux (Pi 400) ConformU 0/0 + přenos + zátěž 10 min (10. 11.); Windows NINA / SharpCap – viz pozn. |
 | RPi 4 | WiFi hotspot | Windows, Linux | ConformU + NINA + přenos | Linux hotovo (ConformU 0/0, přenos, zátěž 30 min, 9.–10. 11.); Windows – viz pozn. |
-| RPi 4 | USB gadget | Windows, Linux, macOS | Plný + test podpětí | Linux hotovo bez 8 h sekvence (ConformU 0/0, přenos, podpětí 60 min); Windows, macOS nespuštěno |
+| RPi 4 | USB gadget | Windows, Linux, macOS | Plný + test podpětí | Linux hotovo včetně 8 h sekvence (ConformU 0/0, přenos, podpětí 60 min, 8 h: 2566 snímků bez chyb); Windows, macOS nespuštěno |
 | Zero 2 W | WiFi klient | Windows | Plný | Nespuštěno |
 | Zero 2 W | WiFi hotspot | Windows | ConformU + NINA + přenos | Nespuštěno |
 | Zero 2 W | USB gadget | Windows, Linux, macOS | Plný | Nespuštěno |
 | Zero W | WiFi klient | Windows | ConformU + přenos + paměť | Nespuštěno |
 | Zero W | USB gadget | Windows | ConformU + přenos + paměť | Nespuštěno |
 
-Pozn.: NINA 3.1 a SharpCap 4.1.14310 na Windows otestoval uživatel 10. 11. přes WiFi 5 GHz i 2,4 GHz (plný snímek, bin 2×2, expozice 1 / 10 / 30 s) – „funguje, jak má“; ConformU z Windows a 8 h sekvence zatím ne.
+Pozn.: NINA 3.1 a SharpCap 4.1.14310 na Windows otestoval uživatel 10. 11. přes WiFi 5 GHz i 2,4 GHz (plný snímek, bin 2×2, expozice 1 / 10 / 30 s) – „funguje, jak má“; ConformU z Windows zatím ne; 8 h sekvence proběhla z Linuxu přes USB (11. 11.).
 
 U každého běhu zaznamenat verzi serveru, OS, libcamera a Picamera2 a výstup ConformU.
 
