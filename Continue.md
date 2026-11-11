@@ -11,6 +11,8 @@
 5. **8 h sekvence hotová (11. 11. 02:49): 2566 snímků, 0 chyb**, bez podpětí, RSS +172 kB, CMA beze změny, stažení 0,75–0,83 s – viz `docs/F9_protokol.md`.
 6. **ZAČÍT TADY:** zbývá do v1.0 (potřebuje uživatele): ConformU z Windows (nejlépe Ethernet), ovladač USB gadgetu na Windows, noční snímání s NINA, rozhodnutí o licenci / zveřejnění a výchozím WiFi režimu, označení verze.
 
+7. **Zero W (11. 11. odpoledne):** deska `Pi0-HQCam` (`ssh -i ~/.ssh/zdenek zdenek@Pi0-HQCam.local`, klíč nahrán, sudo s heslem) připojena místo RPi 4 jako USB gadget (10.42.0.38). Balíčky nainstalovány, repozitář v `~/rpihq-alpaca` (git remote `zero`, `updateInstead`), venv hotové. Ruční server, profil `zero`: 63 MB RAM, ConformU protokol i shoda 0/0 (s limitem připojení 30 s – připojení trvá ~10 s), plný snímek ~4 s. Podrobnosti `docs/F6_protokol.md`. **Zbývá:** uživatel `sudo ~/rpihq-alpaca/install.sh`, pak ConformU proti službě, zátěž `tools/f5_load.py`, WiFi, případně zrychlit připojení (předem nastartovaný kamerový proces).
+
 ## Prostředí a pravidla
 
 - RPi: `ssh -i ~/.ssh/zdenek zdenek@Pi4-HQCam.local` (vždy hostname, ne IP); RPi 4B 4 GB, Trixie 64 bit; `sudo` vyžaduje heslo → systémové změny dělá uživatel (dát mu přesný příkaz s **absolutní cestou**, např. `sudo ~/rpihq-alpaca/install.sh`).

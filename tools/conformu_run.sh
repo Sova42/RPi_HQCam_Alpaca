@@ -23,7 +23,9 @@ EXTRA=""
 [ -f "$T/cu.settings.json" ] || sed -e 's/"CameraWaitTimeout": 10/"CameraWaitTimeout": 60/' \
   -e 's/"StandardResponseTimeout": 10/"StandardResponseTimeout": 60/' \
   "$CU/conform/conform.settings" > "$T/cu.settings.json"
+# CU_SETTINGS=<soubor>: vlastní nastavení pro oba režimy (Zero W: připojení ~10 s > výchozí limit 5 s)
 [ "$MODE" = conformance ] && [ -f "$T/cu.settings.json" ] && EXTRA="-s $T/cu.settings.json"
+[ -n "${CU_SETTINGS:-}" ] && EXTRA="-s $CU_SETTINGS"
 cd "$CU"
 HOME=$T/home timeout 2400 ./conformu "$MODE" "$URL" -n "$T/$NAME.log" -r "$T/$NAME.json" $EXTRA > "$T/$NAME.out" 2>&1
 echo "conformu $MODE $TARGET ($URL) rc=$?"

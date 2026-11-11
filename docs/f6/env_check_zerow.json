@@ -1,0 +1,116 @@
+{
+  "hostname": "Pi0-HQCam",
+  "model": "Raspberry Pi Zero W Rev 1.1",
+  "os": {
+    "PRETTY_NAME": "Raspbian GNU/Linux 13 (trixie)",
+    "VERSION_CODENAME": "trixie"
+  },
+  "kernel": "6.18.60+rpt-rpi-v6",
+  "arch": "armv6l",
+  "python": {
+    "version": "3.13.5",
+    "executable": "/home/zdenek/rpihq-alpaca/.venv/bin/python",
+    "in_venv": true
+  },
+  "user": {
+    "name": "zdenek",
+    "groups": [
+      "adm",
+      "audio",
+      "cdrom",
+      "dialout",
+      "games",
+      "gpio",
+      "i2c",
+      "input",
+      "lpadmin",
+      "netdev",
+      "plugdev",
+      "render",
+      "spi",
+      "sudo",
+      "users",
+      "video",
+      "zdenek"
+    ],
+    "in_video_group": true
+  },
+  "memory": {
+    "MemTotal_kB": 436936,
+    "MemAvailable_kB": 318384,
+    "CmaTotal_kB": 262144,
+    "CmaFree_kB": 32456
+  },
+  "deb": {
+    "libcamera0.7": null,
+    "libcamera-ipa": "0.8.0+rpt20261104-1",
+    "rpicam-apps-core": "1.15.0-1",
+    "python3-picamera2": "0.3.39-1",
+    "python3-numpy": "1:2.2.4+ds-1",
+    "python3-libcamera": "0.8.0+rpt20261104-1"
+  },
+  "py": {
+    "picamera2": "0.3.39",
+    "numpy": "2.2.4",
+    "simplejpeg": "1.8.1",
+    "PiDNG": "4.0.9"
+  },
+  "rpicam": {
+    "ok": true,
+    "cameras": [
+      {
+        "index": 0,
+        "sensor": "imx477",
+        "width": 4056,
+        "height": 3040,
+        "bits": 12,
+        "bayer": "RGGB"
+      }
+    ],
+    "modes": [
+      "SRGGB10_CSI2P",
+      "SRGGB12_CSI2P",
+      "SRGGB8"
+    ]
+  },
+  "picamera2": {
+    "ok": true,
+    "cameras": [
+      {
+        "Model": "imx477",
+        "Location": "2",
+        "Rotation": "180",
+        "Id": "/base/soc/i2c0mux/i2c@1/imx477@1a",
+        "Num": "0"
+      }
+    ]
+  },
+  "throttled": {
+    "raw": "0x0",
+    "undervoltage_now": false,
+    "throttled_now": false,
+    "undervoltage_since_boot": false,
+    "throttled_since_boot": false
+  },
+  "cpu_temp": "temp=35.8'C",
+  "time": {
+    "Timezone": "Europe/Prague",
+    "NTP": "yes",
+    "NTPSynchronized": "yes"
+  },
+  "net": {
+    "usb0": {
+      "state": "UP",
+      "ipv4": [
+        "10.42.0.38/24"
+      ]
+    },
+    "wlan0": {
+      "state": "UP",
+      "ipv4": [
+        "192.168.199.210/24"
+      ]
+    }
+  },
+  "f0_ok": true
+}

@@ -1,0 +1,40 @@
+{
+ "profile": "zero",
+ "options": {
+  "packed": true,
+  "buffer_count": 1,
+  "preview_size": [
+   320,
+   240
+  ]
+ },
+ "json_block_bytes": 131072,
+ "release_previous_on_start": true,
+ "board": "Raspberry Pi Zero W Rev 1.1",
+ "connect_s": 10.03,
+ "timings_s": {
+  "cycle_median": 3.187,
+  "imagebytes_serialize_median": 2.906,
+  "json_serialize_median": 7.203
+ },
+ "decode_s_last": 2.7342,
+ "mem_kb": {
+  "MemTotal": 436936,
+  "CmaTotal": 262144,
+  "avail_before": 316308,
+  "avail_after_connect": 274152,
+  "avail_min_running": 251812,
+  "cma_free_before": 32456,
+  "cma_free_min_running": 62736
+ },
+ "rss_kb": {
+  "server_hwm": 48624,
+  "server_end": 48612,
+  "camera_hwm": 68968,
+  "camera_max_sampled": 68884
+ },
+ "estimate_mb": {
+  "ram_used_total": 63.0,
+  "cma_used": -29.6
+ }
+}

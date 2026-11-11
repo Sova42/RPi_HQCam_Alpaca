@@ -40,6 +40,24 @@ Výběr: `[server] profile = "auto"` (výchozí) podle `/proc/device-tree/model`
 - Dekódování packed snímku v CPU: RPi 4 (A72 1,5 GHz) 0,22 s → Zero 2 W (A53 1 GHz) odhad ~0,6–1 s; Zero W (ARM11, 1 jádro, 32 bit) odhad několik sekund – použitelné pro dlouhé expozice, ale pomalé. Rozhodne měření na desce.
 - Další možnost úspory pro Zero W (~50 MB): kamera ve stejném procesu jako server (bez druhého interpretu Pythonu) za cenu `CanAbortExposure=False` – implementovat jen, pokud měření ukáže nedostatek paměti.
 
+## Zero W na desce (11. 11. 2026, USB gadget z Pi 400)
+
+Deska `Pi0-HQCam`: Raspberry Pi Zero W Rev 1.1 (ARMv6, 1 jádro, 426 MB), Raspbian Trixie 32 bit, jádro 6.18.60 rpi-v6, Python 3.13.5, picamera2 0.3.39, libcamera 0.8.0, NumPy 2.2.4, falcon 4.0.2 (pip). Data: `docs/f6/env_check_zerow.json`, `f6_memory_zero_zerow.json`, `conformu_zero_usb_*.log`.
+
+| Měření (profil `zero`, ruční server, 5× plný snímek) | Zero W | RPi 4 (`zero2`) |
+| --- | --- | --- |
+| RAM celkem (pokles MemAvailable) | **63 MB** | 95 MB |
+| Špička RSS kamera / server | 69 / 49 MB | 88 / 57 MB |
+| Připojení kamery | **10 s** | ~1 s |
+| Cyklus 1 ms / dekódování packed | 3,2 s / 2,7 s | 0,44 / 0,22 s |
+| Serializace ImageBytes / JSON | 2,9 s / 7,2 s | 0,23 / 0,74 s |
+| ConformU ImageArray plný snímek (USB) | 4,1 s | 0,9 s |
+
+- ConformU 4.5.3 přes USB: `alpacaprotocol` **0 chyb, 0 problémů**; `conformance` **0 chyb, 0 problémů**, bez podpětí (`throttled=0x0`), swap 15 MB.
+- **Nález:** připojení trvá ~10 s (start kamerového procesu + import picamera2 na ARMv6). Výchozí limit ConformU `ConnectDisconnectTimeout` 5 s → 1 chyba „Connecting operation timed out“; s limitem 30 s (`CU_SETTINGS=out/conformu/cu.zero.settings.json tools/conformu_run.sh …`) bez chyb. Klienti s krátkým limitem připojení mohou hlásit chybu – případná oprava: kamerový proces předem nastartovaný při startu serveru.
+- CMA na této instalaci 256 MB (`CmaTotal`), měření CMA nástrojem zde nevypovídá (záporná hodnota).
+- Zatím neměřeno na Zero W: služba systemd, WiFi, NINA / SharpCap, dlouhá sekvence.
+
 ## Zbývá do „hotovo“
 
 - [ ] Pořídit Zero 2 W (+ CSI kabel 22→15 pin), Raspberry Pi OS Lite 64 bit, `apt install python3-picamera2 python3-numpy --no-install-recommends`, venv + `pip install -r requirements.txt`.
