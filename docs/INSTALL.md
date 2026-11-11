@@ -16,17 +16,26 @@ ConformU) ho vidí jako běžnou Alpaca kameru a stahuje nezpracovaný RAW Bayer
 
 ## 2. Instalace (Raspberry Pi OS Trixie Lite)
 
+Z instalačního balíčku (čistý systém Lite, stačí internet; sestavení: `tools/make_package.sh`, popis `docs/BALICEK.md`):
+
+```sh
+tar xzf rpihq-alpaca-*.tar.gz && cd rpihq-alpaca-*/
+sudo ./install.sh                            # + síť: sudo ./install.sh --with-network
+```
+
+Nebo z repozitáře:
+
 ```sh
 sudo apt install git
-git clone <repozitář> ~/rpihq-alpaca        # nebo zkopírovat adresář
+git clone <repozitář> ~/rpihq-alpaca
 sudo ~/rpihq-alpaca/install.sh               # + síť: sudo ~/rpihq-alpaca/install.sh --with-network
 ```
 
 `install.sh` (idempotentní, opakované spuštění = aktualizace):
 
-1. balíčky `python3-picamera2 python3-numpy python3-venv` (na Zero bez doporučených),
+1. balíčky `python3-picamera2 python3-numpy python3-venv` (`apt-get update` + instalace, na Zero bez doporučených),
 2. systémový uživatel `rpihq` (skupiny `video`, `render`),
-3. kód do `/opt/rpihq-alpaca` (`git archive HEAD` – necommitnuté změny se neinstalují), venv, `falcon` (pip, offline záloha `apt python3-falcon`),
+3. kód do `/opt/rpihq-alpaca` (`git archive HEAD` – necommitnuté změny se neinstalují), venv, `falcon` (pip; záloha přibalené `wheels/`, pak `apt python3-falcon`),
 4. `/etc/rpihq-alpaca/config.toml` (z `config.example.toml`, existující se nemění) a trvalé UUID `/etc/rpihq-alpaca/uuid` (převezme UUID vývojové instance),
 5. služba `rpihq-alpaca.service` (start po bootu, restart při pádu, watchdog 30 s) a omezení journalu na 64 MB,
 6. `--with-network`: `system/install-f5.sh` – hotspot, vypnutý WiFi power-save, nouzový hotspot, NTP, oprávnění pro přepínání WiFi z `/setup`.
