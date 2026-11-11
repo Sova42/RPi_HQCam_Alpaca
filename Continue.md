@@ -10,7 +10,6 @@
 4. **F9 (akceptace) – rozpracováno**, viz `docs/F9_protokol.md`: ConformU v1 proti službě 0/0; `tools/f9_accept.py` 0 chyb (po opravě gainu – stupně 1.75x / 3.49x / 6.97x / 11.91x končily StaleFrameError, senzoru se teď posílá střed kroku registru); verze zaznamenány.
 5. **8 h sekvence hotová (11. 11. 02:49): 2566 snímků, 0 chyb**, bez podpětí, RSS +172 kB, CMA beze změny, stažení 0,75–0,83 s – viz `docs/F9_protokol.md`.
 6. **ZAČÍT TADY:** zbývá do v1.0 (potřebuje uživatele): ConformU z Windows (nejlépe Ethernet), ovladač USB gadgetu na Windows, noční snímání s NINA, rozhodnutí o licenci / zveřejnění a výchozím WiFi režimu, označení verze.
-6. Zbývá pro v1.0: ConformU z Windows (ideálně Ethernet), USB gadget na Windows, noční snímání s NINA, rozhodnutí o licenci / zveřejnění a výchozím WiFi režimu, označení verze.
 
 ## Prostředí a pravidla
 
