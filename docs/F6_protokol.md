@@ -56,7 +56,16 @@ Deska `Pi0-HQCam`: Raspberry Pi Zero W Rev 1.1 (ARMv6, 1 jádro, 426 MB), Raspbi
 - ConformU 4.5.3 přes USB: `alpacaprotocol` **0 chyb, 0 problémů**; `conformance` **0 chyb, 0 problémů**, bez podpětí (`throttled=0x0`), swap 15 MB.
 - **Nález:** připojení trvá ~10 s (start kamerového procesu + import picamera2 na ARMv6). Výchozí limit ConformU `ConnectDisconnectTimeout` 5 s → 1 chyba „Connecting operation timed out“; s limitem 30 s (`CU_SETTINGS=out/conformu/cu.zero.settings.json tools/conformu_run.sh …`) bez chyb. Klienti s krátkým limitem připojení mohou hlásit chybu – případná oprava: kamerový proces předem nastartovaný při startu serveru.
 - CMA na této instalaci 256 MB (`CmaTotal`), měření CMA nástrojem zde nevypovídá (záporná hodnota).
-- Zatím neměřeno na Zero W: služba systemd, WiFi, NINA / SharpCap, dlouhá sekvence.
+- Zatím neměřeno na Zero W: WiFi, NINA / SharpCap, 8 h sekvence, hotspot (`install.sh --with-network` nespuštěn).
+
+### Služba systemd na Zero W (11. 11.)
+
+- `sudo ~/rpihq-alpaca/install.sh` bez síťové části; služba `active`, profil `zero` (auto), 0 restartů.
+- **Zátěž 30 min přes USB** (`tools/f5_load.py`, expozice 1 s, verze 397df9c): 206 plných snímků, 0 chyb, bez podpětí, stažení 4,0 s (6,1 MB/s), RSS server 60,9 MB / kamera 55,7 MB beze změny, CPU 36 → 41 °C, senzor 23 → 30 °C (`docs/f6/f5_load_zero_usb.json`).
+- **Připojení ve službě 10,8 s** → ConformU `conformance` skončil „Alpaca client timeout, Method: Connected“ (ruční server prošel jen těsně, ~10,0 s).
+- **Oprava (ca0866f):** `[worker] start_method = "forkserver"` v profilu `zero` – numpy + picamera2 se načtou jednou při startu serveru, kamerový proces vzniká forkem. Připojení ve službě **~6 s** (ruční server 4,9–5,6 s, samotný `CameraWorker` 3,2 s), odpojení 0,45 s (dřív 1,3 s); RAM +10 MB (74 MB při měření `f6_memory`). První připojení hned po startu služby čeká na načtení knihoven.
+- ConformU proti službě po opravě (limit `ConnectDisconnectTimeout` 30 s): `alpacaprotocol` **0/0**, `conformance` **0/0**, ImageArray 4,1 s (`docs/f6/conformu_zero_svc_*.log`).
+- **Zůstává:** s výchozím nastavením ConformU (limit asynchronního připojení 5 s) test protokolu dál hlásí 1 chybu – připojení ~6 s. Další zrychlení by vyžadovalo držet kamerový proces s otevřenou kamerou v záloze.
 
 ## Zbývá do „hotovo“
 
