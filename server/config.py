@@ -36,6 +36,7 @@ class Config:
     json_block_bytes: int = 1 << 20
     release_previous_on_start: bool = False
     start_method: str = "spawn"
+    keep_open: bool = False
     profile: str = ""
     profile_description: str = ""
     board_model: str = ""
@@ -123,6 +124,7 @@ def load(explicit: str | None = None, profile: str | None = None) -> Config:
         user_limits=_limits(cam.get("limits", {})),
         release_previous_on_start=bool(wrk.get("release_previous_on_start", False)),
         start_method=str(wrk.get("start_method", "spawn")),
+        keep_open=bool(wrk.get("keep_open", False)),
         profile=name, profile_description=str(prof.get("profile", {}).get("description", "")),
         board_model=model, path=path, overlay_path=overlay_path,
         max_exposure_s=float(cam.get("max_exposure_s", 0.0)),

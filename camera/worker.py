@@ -213,8 +213,13 @@ class CameraWorker:
     def __init__(self, spec: BackendSpec, *, user_limits: dict[str, LimitSet] | None = None,
                  allow_unverified: bool = False, mp_context: str = "spawn",
                  ready_timeout: float = 60.0, max_crash_restarts: int = 3,
-                 release_previous_on_start: bool = False, exposure_grace_s: float = 60.0):
+                 release_previous_on_start: bool = False, exposure_grace_s: float = 60.0,
+                 keep_open: bool = False):
         self.spec = spec
+        # pomalé desky (Zero W, otevření kamery ~6 s): kamerový proces zůstává po odpojení klienta
+        # otevřený v záloze (senzor nestreamuje), takže další připojení je okamžité – klienti
+        # s krátkým limitem připojení (SharpCap) jinak hlásí timeout. Úplné zavření: shutdown().
+        self.keep_open = keep_open
         # watchdog expozice: když snímek nedorazí do expozice + grace, kamerový proces se zabije
         # a otevře znovu (zaseknutá libcamera) – expozice skončí chybou, ne věčným čekáním
         self.exposure_grace_s = exposure_grace_s
@@ -240,7 +245,8 @@ class CameraWorker:
         self.prefix = f"rpihq-{os.getpid()}-{secrets.token_hex(3)}"
 
         self._cv = threading.Condition()
-        self._state = State.DISCONNECTED
+        self._state = State.DISCONNECTED     # stav kamerového procesu (i v záloze)
+        self._attached = False               # klient je připojen (connect … disconnect)
         self._image_ready = False
         self._last: FrameRecord | None = None
         self._error: str | None = None
@@ -269,6 +275,17 @@ class CameraWorker:
     # -------------------------------------------------- veřejné API
 
     def connect(self, wait: bool = True, timeout: float | None = None) -> None:
+        self._open(attach=True)
+        if wait:
+            with self._cv:
+                self._wait_connected(timeout)
+
+    def prewarm(self) -> None:
+        """Otevře kameru do zálohy bez připojení klienta (jen s ``keep_open``)."""
+        if self.keep_open:
+            self._open(attach=False)
+
+    def _open(self, attach: bool) -> None:
         with self._life:   # connect/disconnect se nesmí překrývat
             old = self._thread
             if old is not None and old.is_alive() and self._closing:
@@ -287,9 +304,16 @@ class CameraWorker:
                     self._thread = threading.Thread(target=self._run, args=(self._gen,),
                                                     name="camera-supervisor", daemon=True)
                     self._thread.start()
-        if wait:
-            with self._cv:
-                self._wait_connected(timeout)
+                elif attach and not self._attached:
+                    # převzetí procesu ze zálohy: nová relace bez čekání na otevření kamery
+                    self._last = None
+                    self._image_ready = False
+                    self._crashes = 0
+                    if self._state != State.CONNECTING:
+                        self._error = None
+                if attach:
+                    self._attached = True
+                self._cv.notify_all()
 
     def _wait_connected(self, timeout):
         deadline = None if timeout is None else time.monotonic() + timeout
@@ -299,14 +323,38 @@ class CameraWorker:
                 raise TimeoutError("připojení kamery nedoběhlo včas")
             self._cv.wait(left)
         if self._state == State.DISCONNECTED:
+            self._attached = False
             raise NotConnectedError(self._error or "kameru se nepodařilo otevřít")
 
     def disconnect(self, timeout: float = 10.0) -> None:
+        """Odpojí klienta; s ``keep_open`` zůstane kamerový proces otevřený v záloze."""
+        with self._life:
+            if self.keep_open:
+                self._detach()
+            else:
+                self._disconnect(timeout)
+
+    def shutdown(self, timeout: float = 10.0) -> None:
+        """Odpojí klienta a vždy ukončí kamerový proces (konec serveru)."""
         with self._life:
             self._disconnect(timeout)
 
+    def _detach(self) -> None:
+        with self._cv:
+            if not self._attached:
+                return
+            self.abort_exposure()        # běžící expozice: zabití procesu, supervisor otevře nový
+            self._attached = False
+            self._current = None
+            self._image_ready = False
+            self._last = None            # uvolní snímek v RAM
+            if self._state == State.ERROR:
+                self._state = State.IDLE
+            self._cv.notify_all()
+
     def _disconnect(self, timeout: float) -> None:
         with self._cv:
+            self._attached = False
             if self._state == State.DISCONNECTED and self._thread is None:
                 return
             self._closing = True
@@ -396,6 +444,12 @@ class CameraWorker:
 
     def snapshot(self) -> Snapshot:
         with self._cv:
+            if not self._attached:       # odpojeno (kamerový proces může běžet v záloze)
+                return Snapshot(
+                    state=State.DISCONNECTED, image_ready=False, last_frame=None, current_frame_id=None,
+                    current_request=None, exposure_started_wall_ns=None, exposure_started_monotonic=None,
+                    error=self._error if self._state == State.DISCONNECTED else None, info=self._info,
+                    restarting=False, frames_completed=self._frames, restarts=self._restarts)
             return Snapshot(
                 state=self._state, image_ready=self._image_ready, last_frame=self._last,
                 current_frame_id=self._current.frame_id if self._current else None,
@@ -444,12 +498,12 @@ class CameraWorker:
         return self
 
     def __exit__(self, *exc):
-        self.disconnect()
+        self.shutdown()
 
     # -------------------------------------------------- interní
 
     def _connected(self) -> bool:
-        return self._state not in (State.DISCONNECTED, State.CONNECTING)
+        return self._attached and self._state not in (State.DISCONNECTED, State.CONNECTING)
 
     def _require_info(self) -> CameraInfo:
         with self._cv:

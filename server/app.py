@@ -129,7 +129,7 @@ def build(cfg: config_mod.Config):
     worker = CameraWorker(BackendSpec(target, opts), user_limits=user_limits_from(cfg),
                           allow_unverified=cfg.allow_unverified,
                           release_previous_on_start=cfg.release_previous_on_start,
-                          mp_context=cfg.start_method)
+                          mp_context=cfg.start_method, keep_open=cfg.keep_open)
     device = AscomCamera(worker, name=cfg.name, driver_version=VERSION, unique_id=cfg.unique_id)
     device.overlay_path = cfg.overlay_path
     info = {"ServerName": "rpihq-alpaca", "Manufacturer": "rpihq-alpaca",
@@ -172,6 +172,8 @@ def main(argv=None):
              cfg.unique_id, cfg.path)
     if a.connect:
         threading.Thread(target=worker.connect, kwargs={"wait": False}, daemon=True).start()
+    elif cfg.keep_open:
+        threading.Thread(target=worker.prewarm, daemon=True).start()   # kamera předem otevřená v záloze
 
     stop = threading.Event()
 
@@ -207,7 +209,7 @@ def main(argv=None):
             wd.stop.set()
         if disc:
             disc.close()
-        worker.disconnect()
+        worker.shutdown()
         httpd.server_close()
         log.info("ukončeno")
     if device.restart_requested:

@@ -304,6 +304,43 @@ class WorkerFaultTest(unittest.TestCase):
             w.disconnect()
         self.assertEqual(shm_files(w), [])
 
+    def test_keep_open_standby(self):
+        w = CameraWorker(sim(open_s=0.5), allow_unverified=True, keep_open=True)
+        try:
+            w.prewarm()                                      # otevření do zálohy: navenek odpojeno
+            self.assertFalse(w.snapshot().connected)
+            with self.assertRaises(NotConnectedError):
+                w.start_exposure(1000, 1.0, mode_id=SMALL)
+            w.connect(timeout=30)                            # počká na dootevření
+            pid = w.child_pid()
+            rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 10)
+            self.assertIsNotNone(rec)
+            w.disconnect()                                   # proces zůstává, relace končí
+            s = w.snapshot()
+            self.assertEqual(s.state, State.DISCONNECTED)
+            self.assertFalse(s.image_ready)
+            self.assertIsNone(s.last_frame)
+            self.assertEqual(w.child_pid(), pid)
+            t0 = time.monotonic()
+            w.connect(timeout=30)                            # okamžitě, bez otevírání kamery
+            self.assertLess(time.monotonic() - t0, 0.3)
+            self.assertEqual(w.child_pid(), pid)
+            self.assertIsNone(w.snapshot().last_frame)
+            # odpojení během expozice: přerušení, nový proces v záloze, další relace funguje
+            w.start_exposure(5_000_000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8))
+            w.wait_state(lambda s: s.state == State.EXPOSING, 10)
+            w.disconnect()
+            self.assertFalse(w.snapshot().connected)
+            w.connect(timeout=30)
+            rec = w.wait_frame(w.start_exposure(1000, 1.0, mode_id=SMALL, roi=Roi(0, 0, 8, 8)), 20)
+            self.assertIsNotNone(rec)
+            self.assertNotEqual(w.child_pid(), pid)
+        finally:
+            w.shutdown()
+        self.assertIsNone(w.child_pid())
+        self.assertEqual(shm_files(w), [])
+        self.assertEqual([t for t in threading.enumerate() if t.name == "camera-supervisor"], [])
+
     def test_user_limits(self):
         w = CameraWorker(sim(), allow_unverified=True,
                          user_limits={SMALL: LimitSet(Range(1000, 2_000_000), Range(1.0, 4.0))})

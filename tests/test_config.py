@@ -33,6 +33,8 @@ class ProfileTest(unittest.TestCase):
                 self.assertFalse(pi4.release_previous_on_start)
                 self.assertEqual(pi4.start_method, "spawn")
                 self.assertEqual(c.load(str(p), "zero").start_method, "forkserver")
+                self.assertFalse(pi4.keep_open)
+                self.assertTrue(c.load(str(p), "zero").keep_open)
                 with self.assertRaises(ValueError):
                     c.load(str(p), "neexistuje")
             finally:

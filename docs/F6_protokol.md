@@ -67,6 +67,13 @@ Deska `Pi0-HQCam`: Raspberry Pi Zero W Rev 1.1 (ARMv6, 1 jádro, 426 MB), Raspbi
 - ConformU proti službě po opravě (limit `ConnectDisconnectTimeout` 30 s): `alpacaprotocol` **0/0**, `conformance` **0/0**, ImageArray 4,1 s (`docs/f6/conformu_zero_svc_*.log`).
 - **Zůstává:** s výchozím nastavením ConformU (limit asynchronního připojení 5 s) test protokolu dál hlásí 1 chybu – připojení ~6 s. Další zrychlení by vyžadovalo držet kamerový proces s otevřenou kamerou v záloze.
 
+### SharpCap proti Zero W a záložní kamerový proces (11. 11.)
+
+- **Nález (uživatel, SharpCap na Windows):** 1. připojení „Timeout connection“, 2. se naváže, 3. opět timeout, 4. se naváže… Příčina: připojení trvá ~6 s, SharpCap čeká kratší dobu; server ale kameru na pozadí dootevře, takže další pokus najde kameru připojenou a projde hned. Po odpojení se kamera zavře a cyklus se opakuje.
+- **Oprava:** `[worker] keep_open = true` v profilu `zero`. Kamerový proces se otevře už při startu serveru (`prewarm`) a po odpojení klienta zůstává otevřený v záloze (senzor nestreamuje, snímek v RAM se uvolní); `Connected` navenek hlásí False. Připojení i odpojení jsou okamžité (simulátor ~2 ms). Odpojení během expozice proces zabije a supervisor otevře nový do zálohy. Úplné zavření kamery jen při ukončení serveru (`CameraWorker.shutdown`).
+- Cena: kamerový proces (~56 MB RSS) běží trvale; nástroje pracující přímo s kamerou dál vyžadují zastavenou službu.
+- **Zbývá ověřit na desce:** nasadit (`git push zero main`, `sudo ~/rpihq-alpaca/install.sh`), změřit připojení, ConformU s výchozím limitem 5 s, SharpCap opakované připojení.
+
 ## Zbývá do „hotovo“
 
 - [ ] Pořídit Zero 2 W (+ CSI kabel 22→15 pin), Raspberry Pi OS Lite 64 bit, `apt install python3-picamera2 python3-numpy --no-install-recommends`, venv + `pip install -r requirements.txt`.

@@ -11,6 +11,7 @@ preview_size = [320, 240]
 [worker]
 release_previous_on_start = true
 start_method = "forkserver"          # předem načtené numpy + picamera2: připojení ~3 s místo ~10 s
+keep_open = true                     # kamera otevřená i po odpojení klienta: připojení okamžitě (SharpCap timeout)
 
 [server]
 json_block_bytes = 131072
