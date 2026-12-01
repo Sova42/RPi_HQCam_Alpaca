@@ -1,240 +1,246 @@
-# Alpaca server pro RPi HQ kameru – pracovní plán
+# Alpaca server for the RPi HQ camera – working plan
 
 Nov 8, 2026 · @Zdenek Rehor
 
-## Cíl a rozsah
+## Current status
+Tested on RPi0 (old version), RPi4 (4GB RAM), RPi5 (2 GB).
+All tested on Trixie. 
+WiFi connection is full working.
+USB gadget mode is full working.
 
-Výsledkem je jeden program v Pythonu, který z Raspberry Pi s HQ kamerou (IMX477) udělá standardní zařízení ASCOM Alpaca Camera V4. Vzdálený počítač (NINA, SharpCap, vlastní klient) přes něj řídí expozici, gain, ROI a režim a stahuje nezpracovaný RAW snímek.
+## Goal and scope
 
-Cílové sestavy:
+The result is a single Python program that turns a Raspberry Pi with an HQ camera (IMX477) into a standard ASCOM Alpaca Camera V4 device. A remote computer (NINA, SharpCap, a custom client) uses it to control exposure, gain, ROI and mode, and to download the unprocessed RAW frame.
 
-| Deska | Síť | Role |
+Target setups:
+
+| Board | Network | Role |
 | --- | --- | --- |
-| RPi 4 (2 GB a více) | Ethernet, WiFi, USB gadget | Vývoj a hlavní provozní varianta |
-| RPi Zero 2 W | WiFi, USB gadget | Přenosná / úsporná varianta |
-| RPi Zero W (původní) | WiFi, USB gadget | Okrajová varianta, podpora jen po ověření v F6 |
+| RPi 3, 4, 5 (2 GB or more) | Ethernet, WiFi, USB gadget | Development and main operating variant |
+| RPi Zero 2 W | WiFi, USB gadget | Portable / low-power variant |
+| RPi Zero W (original) | WiFi, USB gadget | Marginal variant, supported only after verification in F6 |
 
-Mimo rozsah první verze: vysokorychlostní planetární video, debayering a zpracování obrazu na RPi, mechanická závěrka, přístup z internetu bez VPN.
+Out of scope for the first version: high-speed planetary video, debayering and image processing on the RPi, mechanical shutter, access from the internet without a VPN.
 
-Definice „hotovo“: ConformU bez chyb na každé kombinaci deska × síť z testovací matice, shodné pixely přes JSON i ImageBytes a ověřená skutečná expozice od nejkratší po dlouhou (cíl 600 s).
+Definition of "done": ConformU without errors on every board × network combination in the test matrix, identical pixels via JSON and ImageBytes, and a verified real exposure from the shortest to a long one (target 600 s).
 
-## Rozhodnutí převzatá z analýzy
+## Decisions taken from the analysis
 
-Analýzu přebírám jako závazný technický základ; plán z ní nemění žádné rozhodnutí, jen je řadí do etap.
+I adopt the analysis as the binding technical basis; the plan changes none of its decisions, it only arranges them into stages.
 
-- **Architektura:** Alpaca → Picamera2 → libcamera → IMX477, bez mostu přes INDI/INDIGO. Cílem je výhradně nový OS (Trixie) s nástroji rpicam-\*; starší názvy libcamera-\*, legacy stack ani raspistill se nepodporují a nikde se na ně neodkazuje. Základ HTTP vrstvy z AlpycaDevice SDK.
-- **Rozhraní:** Alpaca Device API v1, Camera `InterfaceVersion=4`, zařízení `camera/0`, plus Management API, Discovery (UDP 32227) a `/setup`.
-- **Data:** RAW Bayer 12 bit v `uint16` bez posunu bitů, `MaxADU` podle skutečného režimu (4095), bez debayeringu a bez skrytých úprav.
-- **Souběh:** jediný vlastník kamery (worker), HTTP vlákna čtou jen neměnné snapshoty; neměnný `FrameRecord`, čtení `ImageArray` snímek nespotřebuje.
-- **Expozice:** neblokující `StartExposure`, přijetí snímku až po kontrole metadat (ne `sleep`), tři vrstvy limitů (backend / ověřený / uživatelský), nikdy tiché zkrácení.
-- **Konzervativní příznaky:** `CanStopExposure=False`, `CanAbortExposure` až po ověření, offset nepodporován, binning zpočátku jen 1×1 se SW ROI.
-- **Přenos:** ImageBytes jako hlavní cesta (Int32 logicky / UInt16 přenosově, pořadí os X-major), JSON vždy zachován a serializován po blocích.
-- **Rozšíření:** typované `Action` (`rpi.*`) s povoleným seznamem parametrů + webové nastavení; žádný obecný přístup k shellu nebo libcamera.
-- **HW profily:** jeden kód, profily `pi4` / `zero2` / `zero` lišící se jen limity paměti, bufferů a náhledu.
-- **Existující projekty:** `indi_pylibcamera` a `rpicam-ascom-alpaca` jen jako zdroj zkušeností, ne jako základ.
+- **Architecture:** Alpaca → Picamera2 → libcamera → IMX477, with no bridge via INDI/INDIGO. The target is exclusively the new OS (Trixie) with rpicam-\* tools; the older libcamera-\* names, the legacy stack and raspistill are not supported and are never referenced. The HTTP layer is based on the AlpycaDevice SDK.
+- **Interface:** Alpaca Device API v1, Camera `InterfaceVersion=4`, device `camera/0`, plus the Management API, Discovery (UDP 32227) and `/setup`.
+- **Data:** RAW Bayer 12-bit in `uint16` without bit shifting, `MaxADU` according to the actual mode (4095), no debayering and no hidden adjustments.
+- **Concurrency:** a single camera owner (worker); HTTP threads read only immutable snapshots; immutable `FrameRecord`; reading `ImageArray` does not consume the frame.
+- **Exposure:** non-blocking `StartExposure`, a frame is accepted only after the metadata check (not a `sleep`), three layers of limits (backend / verified / user), never a silent truncation.
+- **Conservative flags:** `CanStopExposure=False`, `CanAbortExposure` only after verification, offset not supported, binning initially only 1×1 with SW ROI.
+- **Transfer:** ImageBytes as the main path (Int32 logically / UInt16 on the wire, X-major axis order), JSON always kept and serialized in blocks.
+- **Extensions:** typed `Action`s (`rpi.*`) with an allowed parameter list + web settings; no generic access to the shell or libcamera.
+- **HW profiles:** one codebase, profiles `pi4` / `zero2` / `zero` differing only in memory limits, buffers and preview.
+- **Existing projects:** `indi_pylibcamera` and `rpicam-ascom-alpaca` only as a source of experience, not as a base.
 
-## Doplnění k analýze
+## Additions to the analysis
 
-Analýza je k protokolu a kameře důkladná, ale téměř mlčí o provozu v terénu. Následující body plán přidává; nejzávažnější je čas, protože bez něj je `LastExposureStartTime` nepravdivý.
+The analysis is thorough on the protocol and the camera, but almost silent about field operation. The plan adds the following points; the most serious is time, because without it `LastExposureStartTime` is false.
 
-| Oblast | Problém | Opatření | Etapa |
+| Area | Problem | Measure | Stage |
 | --- | --- | --- | --- |
-| Čas UTC | RPi 4 ani Zero nemají RTC; přes USB gadget nebo AP v terénu není NTP, hodiny jedou od posledního vypnutí | chrony s klientským PC jako zdrojem času; záložně nastavení času přes `/setup` nebo `Action`; `DeviceState` / diagnostika hlásí stav synchronizace | F5 |
-| Napájení RPi 4 přes USB gadget | Gadget běží na USB-C portu, který je zároveň napájecí; port PC nemusí dodat proud pro RPi 4 + kameru | Změřit odběr a podpětí (`vcgencmd get_throttled`); jinak napájení přes GPIO nebo Y-kabel | F0, F5 |
-| Kabel CSI pro Zero | Zero má užší 22pinový CSI konektor, HQ kamera 15pinový | Pořídit redukční kabel 22→15 pin pro Zero | F0 |
-| WiFi v terénu | Bez routeru se klient nemá kam připojit | Dva režimy: klient (síť observatoře) a vlastní hotspot RPi (NetworkManager); přepínání ve `/setup` | F5 |
-| WiFi latence | Úsporný režim WiFi zvyšuje latenci a zpomaluje přenos | Vypnout power-save na `wlan0` ve službě | F5 |
-| WiFi Zero | Zero W i Zero 2 W mají jen 2,4 GHz | Počítat s pomalejším přenosem; měřit reálnou propustnost | F6 |
-| Discovery přes USB | Gadget přidá rozhraní `usb0`; klient musí broadcast poslat i tam | Naslouchat na všech rozhraních; vždy nabídnout ruční IP a mDNS jméno (`*.local`) | F5 |
-| Vývoj bez RPi | Protokol a ConformU nejde ladit, dokud nefunguje kamera | Simulační backend se syntetickým nesouměrným obrazem; stejné API jako skutečný backend | F2 |
-| SD karta | Vypnutí napájení v terénu může poškodit souborový systém | Volitelný read-only režim (overlay FS), konfigurace na oddělený oddíl | F8 |
-| Verze knihoven | Aktualizace libcamera může změnit limity a formáty | Zaznamenat verze do diagnostiky; regresní sada po každé aktualizaci | F8 |
-| Teplo | Teplo z RPi zvyšuje temný proud senzoru | Mechanicky oddělit RPi od kamery; logovat teplotu CPU i senzoru zvlášť | F7 |
+| UTC time | Neither RPi 4 nor Zero has an RTC; over USB gadget or an AP in the field there is no NTP, and the clock runs from the last shutdown | chrony with the client PC as time source; as a fallback, setting the time via `/setup` or `Action`; `DeviceState` / diagnostics report the sync status | F5 |
+| RPi 4 power over USB gadget | The gadget runs on the USB-C port, which is also the power port; a PC port may not supply enough current for RPi 4 + camera | Measure current draw and undervoltage (`vcgencmd get_throttled`); otherwise power via GPIO or a Y-cable | F0, F5 |
+| CSI cable for Zero | The Zero has a narrower 22-pin CSI connector, the HQ camera a 15-pin one | Get a 22→15 pin adapter cable for the Zero | F0 |
+| WiFi in the field | Without a router the client has nowhere to connect | Two modes: client (observatory network) and the RPi's own hotspot (NetworkManager); switching in `/setup` | F5 |
+| WiFi latency | WiFi power-save mode increases latency and slows transfer | Disable power-save on `wlan0` in the service | F5 |
+| Zero WiFi | Both Zero W and Zero 2 W have only 2.4 GHz | Expect slower transfer; measure real throughput | F6 |
+| Discovery over USB | The gadget adds a `usb0` interface; the client must send the broadcast there too | Listen on all interfaces; always offer manual IP and an mDNS name (`*.local`) | F5 |
+| Development without an RPi | The protocol and ConformU cannot be debugged until the camera works | Simulation backend with a synthetic asymmetric image; same API as the real backend | F2 |
+| SD card | Cutting power in the field can corrupt the file system | Optional read-only mode (overlay FS), configuration on a separate partition | F8 |
+| Library versions | A libcamera update may change limits and formats | Record versions in diagnostics; regression suite after every update | F8 |
+| Heat | Heat from the RPi increases the sensor's dark current | Mechanically separate the RPi from the camera; log CPU and sensor temperature separately | F7 |
 
-## Etapy
+## Stages
 
-Deset etap; F2 a F3 se vyvíjejí proti simulátoru souběžně s kamerovým průzkumem F1, takže chyby protokolu a chyby kamery se nemíchají.
+Ten stages; F2 and F3 are developed against the simulator in parallel with the camera spike F1, so that protocol bugs and camera bugs are not mixed.
 
-### F0 – Příprava prostředí
+### F0 – Environment preparation
 
-- [ ] HW: RPi 4 (≥ 2 GB), Zero 2 W, případně Zero W; HQ kamera, objektiv, krytka na darky; CSI kabel pro Zero; kvalitní zdroje a USB kabely s daty
-- [ ] Aktuální Raspberry Pi OS (Trixie) ve variantě Lite: 64 bit na RPi 4 a Zero 2 W, 32 bit na Zero W; na Zero výhradně bez desktopu (jen základní systém, bez X/Wayland, bez náhledových oken); ověřit dostupnost Picamera2 a NumPy z apt na každé desce
-- [ ] Python venv s `--system-site-packages`, git repozitář, struktura projektu (viz níže)
-- [ ] Na PC: ConformU (aktuální verze), NINA, Python klient `alpyca` pro skripty
-- [ ] Změřit odběr RPi 4 + kamera (pro rozhodnutí o napájení při USB gadgetu)
-- [ ] SSH přístup pro Claude Code: přihlášení klíčem, vývojový uživatel ve skupině video, repozitář přímo na RPi; průzkumné a testovací skripty spustitelné neinteraktivně s výstupem v JSON pro rychlou zpětnou vazbu (adresa RPi bude doplněna)
+- [ ] HW: RPi 4 (≥ 2 GB), Zero 2 W, optionally Zero W; HQ camera, lens, dark-frame cap; CSI cable for Zero; good power supplies and USB cables with data lines
+- [ ] Current Raspberry Pi OS (Trixie), Lite variant: 64-bit on RPi 4 and Zero 2 W, 32-bit on Zero W; on Zero strictly without a desktop (base system only, no X/Wayland, no preview windows); verify availability of Picamera2 and NumPy from apt on each board
+- [ ] Python venv with `--system-site-packages`, git repository, project structure (see below)
+- [ ] On the PC: ConformU (latest version), NINA, the Python client `alpyca` for scripts
+- [ ] Measure the current draw of RPi 4 + camera (to decide on power supply for the USB gadget)
+- [ ] SSH access for Claude Code: key login, development user in the video group, repository directly on the RPi; exploration and test scripts runnable non-interactively with JSON output for fast feedback (RPi address to be added)
 
-**Hotovo, když:** na všech deskách běží `rpicam-hello --list-cameras` a import Picamera2 bez chyb.
+**Done when:** `rpicam-hello --list-cameras` runs and the Picamera2 import works without errors on all boards.
 
-### F1 – Kamerový průzkum (spike)
+### F1 – Camera spike
 
-- [ ] Skript, který vypíše `sensor_modes`, `camera_controls` (rozsahy ExposureTime, AnalogueGain, FrameDurationLimits) a dostupné RAW formáty do JSON; jako nezávislou referenci pořídit tytéž snímky přes rpicam-still --raw (DNG) a porovnat s výstupem vlastního backendu
-- [ ] Pro každý režim zjistit formát (packed / unpacked), stride, padding a platnou oblast; ověřit, že padding nevstupuje do obrazu
-- [ ] Řada expozic 100 µs, 1 s, 10 s, 60 s, 200 s, 600 s: porovnat požadovanou a skutečnou expozici z metadat
-- [ ] Test starého snímku: přechod krátká → dlouhá a dlouhá → krátká, změna gainu; ověřit spolehlivé rozpoznání „čerstvého“ snímku
-- [ ] Porovnat akvizici s průběžně běžícím senzorem a s řízeným startem (režie, chování prvního snímku)
-- [ ] Pokus o abort během dlouhé expozice: uvolnění bufferů, možnost ihned další expozice
-- [ ] Ověřit Bayerovu fázi (barevný test) a dostupnost `SensorTemperature` a `SensorTimestamp`
+- [ ] A script that prints `sensor_modes`, `camera_controls` (ranges of ExposureTime, AnalogueGain, FrameDurationLimits) and the available RAW formats to JSON; as an independent reference, capture the same frames with rpicam-still --raw (DNG) and compare them with the output of our own backend
+- [ ] For each mode determine the format (packed / unpacked), stride, padding and valid area; verify that padding does not enter the image
+- [ ] Series of exposures 100 µs, 1 s, 10 s, 60 s, 200 s, 600 s: compare requested and actual exposure from the metadata
+- [ ] Stale-frame test: transition short → long and long → short, gain change; verify reliable recognition of a "fresh" frame
+- [ ] Compare acquisition with a continuously running sensor versus a controlled start (overhead, first-frame behavior)
+- [ ] Attempt an abort during a long exposure: release of buffers, ability to start another exposure immediately
+- [ ] Verify the Bayer phase (colour test) and the availability of `SensorTemperature` and `SensorTimestamp`
 
-**Výstup:** měřicí protokol + soubor deskriptorů režimů (`modes/imx477.json`). **Hotovo, když:** pro režim RAW12 4056×3040 je doložena skutečná expozice a správný RAW.
+**Output:** a measurement report + a mode descriptor file (`modes/imx477.json`). **Done when:** for the RAW12 4056×3040 mode, the actual exposure and a correct RAW are documented.
 
-### F2 – Kamerový backend a simulátor
+### F2 – Camera backend and simulator
 
-- [ ] Rozhraní `CameraBackend` se dvěma implementacemi: `Picamera2Backend` a `SimBackend` (syntetický nesouměrný obraz, značky v rozích, deterministický šum)
-- [ ] Jediný `CameraWorker` s frontou příkazů a interním stavovým automatem (Disconnected → Connecting → Idle → Preparing → Exposing → Reading → Idle + ImageReady)
-- [ ] Neměnný `FrameRecord` (pixely + geometrie + požadované a skutečné parametry + čas začátku UTC)
-- [ ] Postup expozice podle analýzy (10 kroků), validace limitů ve třech vrstvách
-- [ ] Dekódování RAW: buffer → rozbalení → ořez paddingu → platná oblast → SW ROI
-- [ ] Unit testy proti simulátoru (stav, souběh, opakované čtení, abort)
+- [ ] A `CameraBackend` interface with two implementations: `Picamera2Backend` and `SimBackend` (synthetic asymmetric image, corner markers, deterministic noise)
+- [ ] A single `CameraWorker` with a command queue and an internal state machine (Disconnected → Connecting → Idle → Preparing → Exposing → Reading → Idle + ImageReady)
+- [ ] Immutable `FrameRecord` (pixels + geometry + requested and actual parameters + UTC start time)
+- [ ] Exposure procedure according to the analysis (10 steps), validation of limits in three layers
+- [ ] RAW decoding: buffer → unpacking → padding crop → valid area → SW ROI
+- [ ] Unit tests against the simulator (state, concurrency, repeated reads, abort)
 
-**Hotovo, když:** 1 000 po sobě jdoucích expozic na RPi 4 bez úniku paměti a bez záměny snímků.
+**Done when:** 1,000 consecutive exposures on RPi 4 with no memory leak and no frame mix-ups.
 
-### F3 – Alpaca server (protokol)
+### F3 – Alpaca server (protocol)
 
-- [ ] HTTP vrstva z AlpycaDevice: správné URL, GET/PUT, ClientTransactionID / ServerTransactionID, chybové kódy (0x400, 0x401, 0x407, 0x40B, 0x40C, 0x500+)
-- [ ] Management API (`apiversions`, `description`, `configureddevices`) a trvalé UUID z instalace
-- [ ] Discovery na UDP 32227 se sdíleným socketem, na všech rozhraních
-- [ ] Všechny členy Camera V4 podle mapovací tabulky analýzy, včetně `Connect`/`Disconnect`/`Connecting` a `DeviceState`
-- [ ] `ImageArray` jako JSON s blokovou serializací (bez `tolist()` celého snímku)
-- [ ] Minimální `/setup` stránka (stav, adresy, port)
+- [ ] HTTP layer from AlpycaDevice: correct URLs, GET/PUT, ClientTransactionID / ServerTransactionID, error codes (0x400, 0x401, 0x407, 0x40B, 0x40C, 0x500+)
+- [ ] Management API (`apiversions`, `description`, `configureddevices`) and a persistent UUID from installation
+- [ ] Discovery on UDP 32227 with a shared socket, on all interfaces
+- [ ] All Camera V4 members according to the analysis's mapping table, including `Connect`/`Disconnect`/`Connecting` and `DeviceState`
+- [ ] `ImageArray` as JSON with block serialization (no `tolist()` of the whole frame)
+- [ ] Minimal `/setup` page (status, addresses, port)
 
-**Hotovo, když:** ConformU projde bez chyb proti simulátoru, poté proti skutečné kameře na RPi 4 (Ethernet).
+**Done when:** ConformU passes without errors against the simulator, then against the real camera on RPi 4 (Ethernet).
 
 ### F4 – ImageBytes
 
-- [ ] Hlavička metadat V1 (44 B), Int32 / UInt16, little-endian, pořadí os X-major
-- [ ] Streamovaná serializace po sloupcích (bez dvou plných kopií snímku)
-- [ ] Chybová odpověď v ImageBytes formátu
-- [ ] Test: stejný snímek přes JSON a ImageBytes je bit po bitu shodný; nesouměrný obraz odhalí záměnu os
+- [ ] Metadata header V1 (44 B), Int32 / UInt16, little-endian, X-major axis order
+- [ ] Streamed serialization by columns (without two full copies of the frame)
+- [ ] Error response in ImageBytes format
+- [ ] Test: the same frame via JSON and ImageBytes is bit-for-bit identical; an asymmetric image reveals an axis swap
 
-**Hotovo, když:** NINA stahuje plný snímek přes ImageBytes a ConformU nehlásí chyby přenosu.
+**Done when:** NINA downloads a full frame via ImageBytes and ConformU reports no transfer errors.
 
-### F5 – Síť: WiFi, USB gadget, čas
+### F5 – Network: WiFi, USB gadget, time
 
-- [ ] WiFi klient (síť observatoře) a WiFi hotspot RPi; přepínání a nouzový návrat do hotspotu, když známá síť není dostupná
-- [ ] USB gadget přes `rpi-usb-gadget` na Zero i RPi 4; ověřit ovladače na Windows, Linuxu a macOS
-- [ ] Discovery přes `usb0` i `wlan0`, mDNS jméno, ruční IP
-- [ ] Synchronizace času: chrony z klientského PC, záloha přes `/setup`; stav synchronizace v diagnostice
-- [ ] Vypnout WiFi power-save; změřit propustnost a čas přenosu plného snímku pro každou kombinaci
-- [ ] RPi 4 přes USB-C gadget: test podpětí pod zátěží (60 min sekvence)
+- [ ] WiFi client (observatory network) and the RPi's WiFi hotspot; switching and an emergency fallback to the hotspot when the known network is unavailable
+- [ ] USB gadget via `rpi-usb-gadget` on Zero and RPi 4; verify drivers on Windows, Linux and macOS
+- [ ] Discovery over `usb0` and `wlan0`, mDNS name, manual IP
+- [ ] Time synchronization: chrony from the client PC, fallback via `/setup`; sync status in diagnostics
+- [ ] Disable WiFi power-save; measure throughput and full-frame transfer time for each combination
+- [ ] RPi 4 over USB-C gadget: undervoltage test under load (60 min sequence)
 
-**Hotovo, když:** ConformU projde přes WiFi i USB gadget na RPi 4 a Zero 2 W a `LastExposureStartTime` souhlasí s hodinami PC (odchylka zaznamenána).
+**Done when:** ConformU passes over both WiFi and USB gadget on RPi 4 and Zero 2 W, and `LastExposureStartTime` agrees with the PC clock (deviation recorded).
 
-### F6 – Profil Zero
+### F6 – Zero profile
 
-- [ ] Profily `pi4` / `zero2` / `zero` v konfiguraci: počet bufferů, náhled, velikost bloků serializace
-- [ ] Měření paměti (RSS, CMA) při plném rozlišení a opakovaných přenosech; nastavení CMA bez legacy `gpu_mem`
-- [ ] Ověřit, zda původní Zero W zvládne plný RAW; pokud ne, zdokumentovat omezení nebo jej vyřadit
+- [ ] Profiles `pi4` / `zero2` / `zero` in the configuration: number of buffers, preview, serialization block size
+- [ ] Memory measurement (RSS, CMA) at full resolution and repeated transfers; CMA setup without legacy `gpu_mem`
+- [ ] Verify whether the original Zero W can handle a full RAW; if not, document the limitation or drop it
 
-**Hotovo, když:** 8 h sekvence na Zero 2 W přes WiFi bez pádu a bez růstu paměti.
+**Done when:** an 8 h sequence on Zero 2 W over WiFi without a crash and without memory growth.
 
-### F7 – Režimy, gain a rozšíření
+### F7 – Modes, gain and extensions
 
-- [ ] `Gains` jako seznam s fyzickými hodnotami, nebo číselná stupnice s dokumentovaným převodem (rozhodnout v F1)
-- [ ] `ReadoutModes` pro ověřené režimy (např. 2028×1520) s úplným geometrickým deskriptorem; binning >1 jen po ověření geometrie a Bayerovy fáze
+- [ ] `Gains` as a list with physical values, or a numeric scale with a documented conversion (decide in F1)
+- [ ] `ReadoutModes` for verified modes (e.g. 2028×1520) with a complete geometric descriptor; binning >1 only after verifying geometry and Bayer phase
 - [ ] `Action` / `SupportedActions`: `rpi.get_capabilities`, `rpi.get_sensor_modes`, `rpi.get_controls`, `rpi.get_last_frame_metadata`, `rpi.get_diagnostics`, `rpi.apply_profile`, `rpi.set_time`
-- [ ] Plné webové nastavení: síť, profil, limity expozice, čas, diagnostika; chráněné heslem
+- [ ] Full web settings: network, profile, exposure limits, time, diagnostics; password protected
 
-**Hotovo, když:** každý zveřejněný režim má ověřenou geometrii a ConformU stále projde.
+**Done when:** every published mode has verified geometry and ConformU still passes.
 
-### F8 – Provozní vydání
+### F8 – Production release
 
-- [ ] systemd služba pod vlastním uživatelem, restart při pádu, korektní uvolnění kamery
-- [ ] Omezené logování a rotace, omezené fronty, watchdog backendu
-- [ ] Instalační skript (balíčky, venv, služba, UUID, gadget, síť) a volitelný read-only FS
-- [ ] Dokumentace: zapojení, první spuštění, darky a biasy se zakrytým objektivem, řešení problémů
+- [ ] systemd service under a dedicated user, restart on crash, proper release of the camera
+- [ ] Limited logging and rotation, bounded queues, backend watchdog
+- [ ] Installation script (packages, venv, service, UUID, gadget, network) and optional read-only FS
+- [ ] Documentation: wiring, first start, darks and biases with the lens covered, troubleshooting
 
-### F9 – Akceptace
+### F9 – Acceptance
 
-- [ ] Celá testovací matice (níže) včetně kritických testů obrazu a expozice z analýzy
-- [ ] Reálné noční snímání s NINA na RPi 4 a Zero 2 W
-- [ ] Vydání v1.0 s protokolem ConformU a zaznamenanými verzemi OS a knihoven
+- [ ] The whole test matrix (below), including the critical image and exposure tests from the analysis
+- [ ] Real night imaging with NINA on RPi 4 and Zero 2 W
+- [ ] Release of v1.0 with the ConformU report and recorded OS and library versions
 
-## Milníky a harmonogram
+## Milestones and schedule
 
-První milník, který má hodnotu sám o sobě, je M2: Camera V4 server na RPi 4 přes Ethernet s RAW12, manuálním gainem, spolehlivou expozicí a oběma způsoby přenosu obrazu – přesně ten, který analýza doporučuje jako první.
+The first milestone with value on its own is M2: a Camera V4 server on RPi 4 over Ethernet with RAW12, manual gain, reliable exposure and both image transfer methods – exactly the one the analysis recommends as first.
 
-&#91;embedded content: závislosti etap a milníky · 10 etap, 4 milníky\]
+[embedded content: stage dependencies and milestones · 10 stages, 4 milestones]
 
-F1 a F2 běží souběžně díky simulátoru; F3 potřebuje výsledky F1 jen pro napojení skutečné kamery. Síť (F5) a režimy (F7) se větví až po funkčním protokolu.
+F1 and F2 run in parallel thanks to the simulator; F3 needs the F1 results only for connecting the real camera. Networking (F5) and modes (F7) branch off only after a working protocol.
 
-| Milník | Etapy | Podmínka | Pracnost (odhad) |
+| Milestone | Stages | Condition | Effort (estimate) |
 | --- | --- | --- | --- |
-| M1 Kamera ověřena | F0, F1 | Doložená skutečná expozice a správný RAW12 | 7 člověkodnů |
-| M2 Server na RPi 4 | F2, F3, F4 | ConformU bez chyb, NINA stahuje přes ImageBytes | 15 člověkodnů |
-| M3 WiFi, USB, Zero | F5, F6 | ConformU přes WiFi a USB gadget, 8 h test na Zero 2 W | 9 člověkodnů |
-| M4 Vydání v1.0 | F7, F8, F9 | Celá testovací matice prošla, instalátor, dokumentace | 14 člověkodnů |
+| M1 Camera verified | F0, F1 | Documented real exposure and correct RAW12 | 7 person-days |
+| M2 Server on RPi 4 | F2, F3, F4 | ConformU without errors, NINA downloads via ImageBytes | 15 person-days |
+| M3 WiFi, USB, Zero | F5, F6 | ConformU over WiFi and USB gadget, 8 h test on Zero 2 W | 9 person-days |
+| M4 Release v1.0 | F7, F8, F9 | Whole test matrix passed, installer, documentation | 14 person-days |
 
-Celkem zhruba 45 člověkodnů pro jednoho vývojáře; jde o hrubý odhad s nejistotou ±50 %, největší neznámou jsou dlouhé expozice a abort v F1.
+About 45 person-days in total for a single developer; this is a rough estimate with ±50 % uncertainty, the biggest unknown being long exposures and abort in F1.
 
-## Testovací matice
+## Test matrix
 
-Úspěch na RPi 4 nedokazuje použitelnost na Zero; každá kombinace deska × síť se testuje zvlášť. „Plný“ rozsah = ConformU, kritické testy obrazu a expozice z analýzy, NINA, změřený čas přenosu plného snímku a 8 h sekvence.
+Success on RPi 4 does not prove usability on Zero; each board × network combination is tested separately. "Full" scope = ConformU, the critical image and exposure tests from the analysis, NINA, measured full-frame transfer time and an 8 h sequence.
 
-| Deska | Síť | Klientský OS | Rozsah | Stav |
+| Board | Network | Client OS | Scope | Status |
 | --- | --- | --- | --- | --- |
-| RPi 4 | Ethernet | Windows | Plný (referenční) | Nespuštěno |
-| RPi 4 | WiFi klient | Windows | Plný | Částečně: Linux (Pi 400) ConformU 0/0 + přenos + zátěž 10 min (10. 11.); Windows NINA / SharpCap – viz pozn. |
-| RPi 4 | WiFi hotspot | Windows, Linux | ConformU + NINA + přenos | Linux hotovo (ConformU 0/0, přenos, zátěž 30 min, 9.–10. 11.); Windows – viz pozn. |
-| RPi 4 | USB gadget | Windows, Linux, macOS | Plný + test podpětí | Linux hotovo včetně 8 h sekvence (ConformU 0/0, přenos, podpětí 60 min, 8 h: 2566 snímků bez chyb); Windows, macOS nespuštěno |
-| Zero 2 W | WiFi klient | Windows | Plný | Nespuštěno |
-| Zero 2 W | WiFi hotspot | Windows | ConformU + NINA + přenos | Nespuštěno |
-| Zero 2 W | USB gadget | Windows, Linux, macOS | Plný | Nespuštěno |
-| Zero W | WiFi klient | Windows | ConformU + přenos + paměť | Nespuštěno |
-| Zero W | USB gadget | Windows | ConformU + přenos + paměť | Nespuštěno |
+| RPi 4 | Ethernet | Windows | Full (reference) | Not run |
+| RPi 4 | WiFi client | Windows | Full | Partial: Linux (Pi 400) ConformU 0/0 + transfer + 10 min load (10 Nov); Windows NINA / SharpCap – see note |
+| RPi 4 | WiFi hotspot | Windows, Linux | ConformU + NINA + transfer | Linux done (ConformU 0/0, transfer, 30 min load, 9–10 Nov); Windows – see note |
+| RPi 4 | USB gadget | Windows, Linux, macOS | Full + undervoltage test | Linux done including 8 h sequence (ConformU 0/0, transfer, undervoltage 60 min, 8 h: 2566 frames without errors); Windows, macOS not run |
+| Zero 2 W | WiFi client | Windows | Full | Not run |
+| Zero 2 W | WiFi hotspot | Windows | ConformU + NINA + transfer | Not run |
+| Zero 2 W | USB gadget | Windows, Linux, macOS | Full | Not run |
+| Zero W | WiFi client | Windows | ConformU + transfer + memory | Not run |
+| Zero W | USB gadget | Windows | ConformU + transfer + memory | Not run |
 
-Pozn.: NINA 3.1 a SharpCap 4.1.14310 na Windows otestoval uživatel 10. 11. přes WiFi 5 GHz i 2,4 GHz (plný snímek, bin 2×2, expozice 1 / 10 / 30 s) – „funguje, jak má“; ConformU z Windows zatím ne; 8 h sekvence proběhla z Linuxu přes USB (11. 11.).
+Note: NINA 3.1 and SharpCap 4.1.14310 on Windows were tested by the user on 10 Nov over both 5 GHz and 2.4 GHz WiFi (full frame, bin 2×2, exposures 1 / 10 / 30 s) – "works as it should"; ConformU from Windows not yet; the 8 h sequence ran from Linux over USB (11 Nov).
 
-U každého běhu zaznamenat verzi serveru, OS, libcamera a Picamera2 a výstup ConformU.
+For each run, record the server, OS, libcamera and Picamera2 versions and the ConformU output.
 
-## Struktura projektu
+## Project structure
 
-Moduly oddělují protokol od kamery tak, aby šel celý server spustit na PC se simulátorem.
+The modules separate the protocol from the camera so that the whole server can run on a PC with the simulator.
 
 ```text
 rpihq-alpaca/
   server/
-    app.py            # start, konfigurace, profil
-    alpaca/           # HTTP vrstva (AlpycaDevice): camera, management, setup
+    app.py            # start, configuration, profile
+    alpaca/           # HTTP layer (AlpycaDevice): camera, management, setup
     discovery.py      # UDP 32227
-    imagebytes.py     # hlavička V1, streamovaná serializace
-    jsonimage.py      # bloková JSON serializace
+    imagebytes.py     # V1 header, streamed serialization
+    jsonimage.py      # block JSON serialization
   camera/
-    backend.py        # rozhraní CameraBackend
+    backend.py        # CameraBackend interface
     picam2.py         # Picamera2Backend
     sim.py            # SimBackend
-    worker.py         # CameraWorker, stavový automat
+    worker.py         # CameraWorker, state machine
     frame.py          # FrameRecord
-    raw.py            # rozbalení, padding, ROI
-    limits.py         # tři vrstvy limitů
-  modes/imx477.json   # ověřené deskriptory režimů (z F1)
+    raw.py            # unpacking, padding, ROI
+    limits.py         # three layers of limits
+  modes/imx477.json   # verified mode descriptors (from F1)
   profiles/           # pi4.toml, zero2.toml, zero.toml
   system/             # systemd, chrony, NetworkManager, gadget
-  tools/              # průzkumné skripty F1, referenční klient
-  tests/              # unit testy, ConformU protokoly
+  tools/              # F1 exploration scripts, reference client
+  tests/              # unit tests, ConformU reports
   install.sh
 ```
 
-Konfigurace (UUID, port, profil, limity, síť) leží mimo kód v `/etc/rpihq-alpaca/`, aby přežila aktualizaci a read-only režim.
+The configuration (UUID, port, profile, limits, network) lives outside the code in `/etc/rpihq-alpaca/`, so that it survives updates and the read-only mode.
 
-## Rizika a otevřené otázky
+## Risks and open questions
 
-Největší riziko je spolehlivost dlouhých expozic a abortu v Picamera2; proto je F1 první a zbytek plánu se podle ní může upravit.
+The biggest risk is the reliability of long exposures and abort in Picamera2; that is why F1 comes first and the rest of the plan may be adjusted based on it.
 
-| Riziko | Dopad | Záloha |
+| Risk | Impact | Fallback |
 | --- | --- | --- |
-| Dlouhé expozice (600 s) nefungují spolehlivě v dané verzi libcamera | Omezený rozsah expozic | Nižší ověřený limit v profilu; sledovat opravy libcamera |
-| Abort nejde čistě ukončit | `CanAbortExposure=False` | Izolovaný kamerový proces s řízeným restartem |
-| Rozpoznání čerstvého snímku nespolehlivé | Záměna snímků | Řízený start akvizice pro každou expozici |
-| Zero W nezvládne plný RAW v 512 MB | Zero W bez podpory | Omezit na Zero 2 W, Zero W jen s menšími režimy |
-| RPi 4 přes USB gadget podpětí | Pády při zátěži | Napájení přes GPIO / Y-kabel; doporučit Ethernet nebo WiFi |
-| Discovery nefunguje přes `usb0` u některých klientů | Nutné ruční zadání IP | Pevná IP gadgetu + mDNS, návod ve `/setup` |
-| Chybí `SensorTemperature` v metadatech | `CCDTemperature` nedostupná | Vracet standardní chybu, nikdy teplotu CPU |
+| Long exposures (600 s) do not work reliably in the given libcamera version | Limited exposure range | Lower verified limit in the profile; follow libcamera fixes |
+| Abort cannot be terminated cleanly | `CanAbortExposure=False` | Isolated camera process with a controlled restart |
+| Fresh-frame detection unreliable | Frame mix-ups | Controlled acquisition start for every exposure |
+| Zero W cannot handle a full RAW in 512 MB | No Zero W support | Limit to Zero 2 W, Zero W only with smaller modes |
+| RPi 4 undervoltage over USB gadget | Crashes under load | Power via GPIO / Y-cable; recommend Ethernet or WiFi |
+| Discovery does not work over `usb0` for some clients | Manual IP entry required | Fixed gadget IP + mDNS, instructions in `/setup` |
+| `SensorTemperature` missing in metadata | `CCDTemperature` unavailable | Return a standard error, never the CPU temperature |
 
-Otevřené otázky k rozhodnutí:
+Open questions to decide:
 
-- [ ] Je cílem i původní Zero W, nebo stačí Zero 2 W? (výrazně mění F6)
-- [ ] Kteří klienti jsou povinní kromě NINA a ConformU (SharpCap, KStars přes Alpaca, vlastní program)?
-- [ ] Gain jako číselná stupnice, nebo seznam `Gains`?
-- [ ] Má být hotspot výchozím režimem WiFi v terénu?
-- [ ] Licence a zveřejnění projektu (GitHub, open source)?
+- [ ] Is the original Zero W also a target, or is Zero 2 W enough? (changes F6 significantly)
+- [ ] Which clients are mandatory besides NINA and ConformU (SharpCap, KStars via Alpaca, a custom program)?
+- [ ] Gain as a numeric scale, or a `Gains` list?
+- [ ] Should the hotspot be the default WiFi mode in the field?
+- [ ] License and publication of the project (GitHub, open source)?
